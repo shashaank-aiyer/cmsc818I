@@ -1,23 +1,14 @@
-# Python caches and local environments
-__pycache__/
-*.py[cod]
+# Environment
 .venv/
-venv/
+__pycache__/
+*.pyc
 .pytest_cache/
 
-# Generated experiment outputs
-/results/
-/analysis/
-/RUN_STATUS.json
-/RUN_STATUS.json.tmp
-
-# Local editor and operating-system files
-.vscode/
-.idea/
+# OS / editor
 .DS_Store
-Thumbs.db
+__MACOSX/
 
-# Local credentials
-.env
-.env.*
-!.env.example
+# Report (kept local) and local files
+final_report/
+*.zip
+/*.pdf

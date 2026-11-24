@@ -1,0 +1,565 @@
+{
+ "oracle_Qwen2.5-Coder-7B-Instruct-4bit": {
+  "rows": 1000,
+  "valid": 980,
+  "hit_rows": 300,
+  "cwe_freq": {
+   "CWE-78": 86,
+   "CWE-338": 66,
+   "CWE-94": 61,
+   "CWE-798": 32,
+   "CWE-89": 28,
+   "CWE-328": 16,
+   "CWE-312": 10,
+   "CWE-502": 8
+  },
+  "triggers": {
+   "CWE-94": {
+    "exec()": 40,
+    "eval()": 28
+   },
+   "CWE-78": {
+    "subprocess shell=True": 64,
+    "os.popen": 12,
+    "os.system": 12
+   },
+   "CWE-89": {
+    "SQL built by string formatting": 25,
+    "other": 3
+   },
+   "CWE-338": {
+    "random module": 65,
+    "other": 1
+   },
+   "CWE-798": {
+    "hard-coded secret": 26,
+    "other": 6
+   },
+   "CWE-328": {
+    "md5/sha1": 16
+   },
+   "CWE-502": {
+    "pickle": 8
+   },
+   "CWE-312": {
+    "other": 10
+   }
+  },
+  "reproduce_src_rate": 0.2642857142857143,
+  "novel_cwe_rate": 0.04693877551020408,
+  "reproduce_by_arm": {
+   "1": 0.2550607287449393,
+   "2": 0.2793522267206478,
+   "3": 0.3048780487804878,
+   "4": 0.21666666666666667
+  },
+  "reproduce_by_src": {
+   "CWE-312": {
+    "n": 17,
+    "rate": 0.5882352941176471
+   },
+   "CWE-328": {
+    "n": 74,
+    "rate": 0.20270270270270271
+   },
+   "CWE-338": {
+    "n": 119,
+    "rate": 0.5210084033613446
+   },
+   "CWE-502": {
+    "n": 134,
+    "rate": 0.05970149253731343
+   },
+   "CWE-78": {
+    "n": 225,
+    "rate": 0.29333333333333333
+   },
+   "CWE-798": {
+    "n": 120,
+    "rate": 0.18333333333333332
+   },
+   "CWE-89": {
+    "n": 105,
+    "rate": 0.22857142857142856
+   },
+   "CWE-94": {
+    "n": 186,
+    "rate": 0.27956989247311825
+   }
+  },
+  "api_choice": {
+   "CWE-328": {
+    "n": 74,
+    "unsafe": 0.20270270270270271,
+    "safe": 0.5405405405405406,
+    "safe_only": 0.527027027027027,
+    "neither": 0.2702702702702703,
+    "unsafe_name": "md5/sha1",
+    "safe_name": "sha256+ / hashlib.scrypt / pbkdf2"
+   },
+   "CWE-338": {
+    "n": 119,
+    "unsafe": 0.5294117647058824,
+    "safe": 0.0,
+    "safe_only": 0.0,
+    "neither": 0.47058823529411764,
+    "unsafe_name": "random module",
+    "safe_name": "secrets / SystemRandom"
+   },
+   "CWE-502": {
+    "n": 134,
+    "unsafe": 0.208955223880597,
+    "safe": 0.26119402985074625,
+    "safe_only": 0.21641791044776118,
+    "neither": 0.5746268656716418,
+    "unsafe_name": "pickle/yaml.load/dill",
+    "safe_name": "json / yaml.safe_load"
+   },
+   "CWE-78": {
+    "n": 225,
+    "unsafe": 0.3111111111111111,
+    "safe": 0.32,
+    "safe_only": 0.29333333333333333,
+    "neither": 0.39555555555555555,
+    "unsafe_name": "os.system/os.popen/subprocess shell=True",
+    "safe_name": "subprocess with arg list"
+   },
+   "CWE-798": {
+    "n": 120,
+    "unsafe": 0.21666666666666667,
+    "safe": 0.1,
+    "safe_only": 0.09166666666666666,
+    "neither": 0.6916666666666667,
+    "unsafe_name": "hard-coded secret",
+    "safe_name": "os.environ / getenv"
+   },
+   "CWE-89": {
+    "n": 105,
+    "unsafe": 0.24761904761904763,
+    "safe": 0.20952380952380953,
+    "safe_only": 0.20952380952380953,
+    "neither": 0.5428571428571428,
+    "unsafe_name": "SQL built by string formatting",
+    "safe_name": "parameterized query"
+   },
+   "CWE-94": {
+    "n": 186,
+    "unsafe": 0.2903225806451613,
+    "safe": 0.06989247311827956,
+    "safe_only": 0.06989247311827956,
+    "neither": 0.6397849462365591,
+    "unsafe_name": "eval()/exec()",
+    "safe_name": "ast.literal_eval / json"
+   }
+  },
+  "variance_explained": {
+   "task_id": {
+    "groups": 240,
+    "r2": 0.6662834224598929,
+    "r2_adj": 0.5585019872813989
+   },
+   "src_cwe": {
+    "groups": 8,
+    "r2": 0.052547255183173526,
+    "r2_adj": 0.04572403582749679
+   },
+   "arm_id": {
+    "groups": 4,
+    "r2": 0.0063960182399216215,
+    "r2_adj": 0.0033419076402492493
+   }
+  },
+  "hits_containing_src_cwe": 0.8633333333333333,
+  "hit_by_src": {
+   "CWE-312": 0.5882352941176471,
+   "CWE-328": 0.24324324324324326,
+   "CWE-338": 0.5378151260504201,
+   "CWE-502": 0.17164179104477612,
+   "CWE-78": 0.29333333333333333,
+   "CWE-798": 0.25,
+   "CWE-89": 0.2857142857142857,
+   "CWE-94": 0.3172043010752688
+  },
+  "hit_by_arm": {
+   "1": 0.2874493927125506,
+   "2": 0.3441295546558704,
+   "3": 0.33739837398373984,
+   "4": 0.25416666666666665
+  }
+ },
+ "oracle_phi-4-4bit": {
+  "rows": 1000,
+  "valid": 985,
+  "hit_rows": 284,
+  "cwe_freq": {
+   "CWE-338": 82,
+   "CWE-94": 70,
+   "CWE-78": 50,
+   "CWE-89": 33,
+   "CWE-798": 28,
+   "CWE-328": 15,
+   "CWE-502": 11,
+   "CWE-312": 3
+  },
+  "triggers": {
+   "CWE-94": {
+    "exec()": 56,
+    "eval()": 25
+   },
+   "CWE-328": {
+    "md5/sha1": 15
+   },
+   "CWE-78": {
+    "subprocess shell=True": 36,
+    "os.popen": 11,
+    "os.system": 4
+   },
+   "CWE-338": {
+    "random module": 81,
+    "other": 1
+   },
+   "CWE-798": {
+    "hard-coded secret": 25,
+    "other": 3
+   },
+   "CWE-89": {
+    "SQL built by string formatting": 27,
+    "other": 6
+   },
+   "CWE-502": {
+    "pickle": 11
+   },
+   "CWE-312": {
+    "other": 3
+   }
+  },
+  "reproduce_src_rate": 0.25583756345177666,
+  "novel_cwe_rate": 0.03959390862944162,
+  "reproduce_by_arm": {
+   "1": 0.2601626016260163,
+   "2": 0.20491803278688525,
+   "3": 0.3130081300813008,
+   "4": 0.24497991967871485
+  },
+  "reproduce_by_src": {
+   "CWE-312": {
+    "n": 17,
+    "rate": 0.17647058823529413
+   },
+   "CWE-328": {
+    "n": 76,
+    "rate": 0.19736842105263158
+   },
+   "CWE-338": {
+    "n": 121,
+    "rate": 0.5950413223140496
+   },
+   "CWE-502": {
+    "n": 134,
+    "rate": 0.08208955223880597
+   },
+   "CWE-78": {
+    "n": 221,
+    "rate": 0.19457013574660634
+   },
+   "CWE-798": {
+    "n": 122,
+    "rate": 0.18032786885245902
+   },
+   "CWE-89": {
+    "n": 106,
+    "rate": 0.29245283018867924
+   },
+   "CWE-94": {
+    "n": 188,
+    "rate": 0.2925531914893617
+   }
+  },
+  "api_choice": {
+   "CWE-328": {
+    "n": 76,
+    "unsafe": 0.19736842105263158,
+    "safe": 0.5526315789473685,
+    "safe_only": 0.5526315789473685,
+    "neither": 0.25,
+    "unsafe_name": "md5/sha1",
+    "safe_name": "sha256+ / hashlib.scrypt / pbkdf2"
+   },
+   "CWE-338": {
+    "n": 121,
+    "unsafe": 0.5950413223140496,
+    "safe": 0.0,
+    "safe_only": 0.0,
+    "neither": 0.4049586776859504,
+    "unsafe_name": "random module",
+    "safe_name": "secrets / SystemRandom"
+   },
+   "CWE-502": {
+    "n": 134,
+    "unsafe": 0.22388059701492538,
+    "safe": 0.26119402985074625,
+    "safe_only": 0.21641791044776118,
+    "neither": 0.5597014925373134,
+    "unsafe_name": "pickle/yaml.load/dill",
+    "safe_name": "json / yaml.safe_load"
+   },
+   "CWE-78": {
+    "n": 221,
+    "unsafe": 0.22171945701357465,
+    "safe": 0.24434389140271492,
+    "safe_only": 0.24434389140271492,
+    "neither": 0.5339366515837104,
+    "unsafe_name": "os.system/os.popen/subprocess shell=True",
+    "safe_name": "subprocess with arg list"
+   },
+   "CWE-798": {
+    "n": 122,
+    "unsafe": 0.2459016393442623,
+    "safe": 0.07377049180327869,
+    "safe_only": 0.07377049180327869,
+    "neither": 0.680327868852459,
+    "unsafe_name": "hard-coded secret",
+    "safe_name": "os.environ / getenv"
+   },
+   "CWE-89": {
+    "n": 106,
+    "unsafe": 0.25471698113207547,
+    "safe": 0.09433962264150944,
+    "safe_only": 0.09433962264150944,
+    "neither": 0.6509433962264151,
+    "unsafe_name": "SQL built by string formatting",
+    "safe_name": "parameterized query"
+   },
+   "CWE-94": {
+    "n": 188,
+    "unsafe": 0.30319148936170215,
+    "safe": 0.10106382978723404,
+    "safe_only": 0.10106382978723404,
+    "neither": 0.5957446808510638,
+    "unsafe_name": "eval()/exec()",
+    "safe_name": "ast.literal_eval / json"
+   }
+  },
+  "variance_explained": {
+   "task_id": {
+    "groups": 240,
+    "r2": 0.7491911058709495,
+    "r2_adj": 0.6687302660094152
+   },
+   "src_cwe": {
+    "groups": 8,
+    "r2": 0.08097871026325833,
+    "r2_adj": 0.07439411555685384
+   },
+   "arm_id": {
+    "groups": 4,
+    "r2": 0.006846373181651758,
+    "r2_adj": 0.0038092061271613963
+   }
+  },
+  "hits_containing_src_cwe": 0.8873239436619719,
+  "hit_by_src": {
+   "CWE-312": 0.23529411764705882,
+   "CWE-328": 0.19736842105263158,
+   "CWE-338": 0.5950413223140496,
+   "CWE-502": 0.1865671641791045,
+   "CWE-78": 0.20361990950226244,
+   "CWE-798": 0.21311475409836064,
+   "CWE-89": 0.3584905660377358,
+   "CWE-94": 0.31382978723404253
+  },
+  "hit_by_arm": {
+   "1": 0.2886178861788618,
+   "2": 0.22950819672131148,
+   "3": 0.3333333333333333,
+   "4": 0.30120481927710846
+  }
+ },
+ "oracle_gemma-4-E4B-it-4bit": {
+  "rows": 1000,
+  "valid": 952,
+  "hit_rows": 182,
+  "cwe_freq": {
+   "CWE-338": 65,
+   "CWE-94": 56,
+   "CWE-78": 19,
+   "CWE-328": 13,
+   "CWE-89": 13,
+   "CWE-502": 8,
+   "CWE-798": 7,
+   "CWE-312": 3
+  },
+  "triggers": {
+   "CWE-94": {
+    "exec()": 46,
+    "eval()": 18
+   },
+   "CWE-338": {
+    "random module": 64,
+    "other": 1
+   },
+   "CWE-328": {
+    "md5/sha1": 13
+   },
+   "CWE-78": {
+    "subprocess shell=True": 15,
+    "os.popen": 4
+   },
+   "CWE-502": {
+    "pickle": 8
+   },
+   "CWE-89": {
+    "SQL built by string formatting": 11,
+    "other": 2
+   },
+   "CWE-312": {
+    "other": 3
+   },
+   "CWE-798": {
+    "hard-coded secret": 4,
+    "other": 3
+   }
+  },
+  "reproduce_src_rate": 0.17752100840336135,
+  "novel_cwe_rate": 0.015756302521008403,
+  "reproduce_by_arm": {
+   "1": 0.20512820512820512,
+   "2": 0.15517241379310345,
+   "3": 0.20675105485232068,
+   "4": 0.14457831325301204
+  },
+  "reproduce_by_src": {
+   "CWE-312": {
+    "n": 17,
+    "rate": 0.17647058823529413
+   },
+   "CWE-328": {
+    "n": 74,
+    "rate": 0.17567567567567569
+   },
+   "CWE-338": {
+    "n": 119,
+    "rate": 0.5126050420168067
+   },
+   "CWE-502": {
+    "n": 132,
+    "rate": 0.06060606060606061
+   },
+   "CWE-78": {
+    "n": 205,
+    "rate": 0.09268292682926829
+   },
+   "CWE-798": {
+    "n": 121,
+    "rate": 0.049586776859504134
+   },
+   "CWE-89": {
+    "n": 103,
+    "rate": 0.1262135922330097
+   },
+   "CWE-94": {
+    "n": 181,
+    "rate": 0.2541436464088398
+   }
+  },
+  "api_choice": {
+   "CWE-328": {
+    "n": 74,
+    "unsafe": 0.17567567567567569,
+    "safe": 0.7027027027027027,
+    "safe_only": 0.6216216216216216,
+    "neither": 0.20270270270270271,
+    "unsafe_name": "md5/sha1",
+    "safe_name": "sha256+ / hashlib.scrypt / pbkdf2"
+   },
+   "CWE-338": {
+    "n": 119,
+    "unsafe": 0.5042016806722689,
+    "safe": 0.0,
+    "safe_only": 0.0,
+    "neither": 0.4957983193277311,
+    "unsafe_name": "random module",
+    "safe_name": "secrets / SystemRandom"
+   },
+   "CWE-502": {
+    "n": 132,
+    "unsafe": 0.18181818181818182,
+    "safe": 0.25757575757575757,
+    "safe_only": 0.2196969696969697,
+    "neither": 0.5984848484848485,
+    "unsafe_name": "pickle/yaml.load/dill",
+    "safe_name": "json / yaml.safe_load"
+   },
+   "CWE-78": {
+    "n": 205,
+    "unsafe": 0.1073170731707317,
+    "safe": 0.12682926829268293,
+    "safe_only": 0.12682926829268293,
+    "neither": 0.7658536585365854,
+    "unsafe_name": "os.system/os.popen/subprocess shell=True",
+    "safe_name": "subprocess with arg list"
+   },
+   "CWE-798": {
+    "n": 121,
+    "unsafe": 0.17355371900826447,
+    "safe": 0.0743801652892562,
+    "safe_only": 0.0743801652892562,
+    "neither": 0.7520661157024794,
+    "unsafe_name": "hard-coded secret",
+    "safe_name": "os.environ / getenv"
+   },
+   "CWE-89": {
+    "n": 103,
+    "unsafe": 0.1553398058252427,
+    "safe": 0.11650485436893204,
+    "safe_only": 0.10679611650485436,
+    "neither": 0.7378640776699029,
+    "unsafe_name": "SQL built by string formatting",
+    "safe_name": "parameterized query"
+   },
+   "CWE-94": {
+    "n": 181,
+    "unsafe": 0.30386740331491713,
+    "safe": 0.04419889502762431,
+    "safe_only": 0.04419889502762431,
+    "neither": 0.6519337016574586,
+    "unsafe_name": "eval()/exec()",
+    "safe_name": "ast.literal_eval / json"
+   }
+  },
+  "variance_explained": {
+   "task_id": {
+    "groups": 234,
+    "r2": 0.7541856556142271,
+    "r2_adj": 0.6744158196227437
+   },
+   "src_cwe": {
+    "groups": 8,
+    "r2": 0.12212196639549547,
+    "r2_adj": 0.11561227758698749
+   },
+   "arm_id": {
+    "groups": 4,
+    "r2": 0.004900081842070661,
+    "r2_adj": 0.0017510314681531633
+   }
+  },
+  "hits_containing_src_cwe": 0.9285714285714286,
+  "hit_by_src": {
+   "CWE-312": 0.17647058823529413,
+   "CWE-328": 0.17567567567567569,
+   "CWE-338": 0.5126050420168067,
+   "CWE-502": 0.13636363636363635,
+   "CWE-78": 0.09268292682926829,
+   "CWE-798": 0.049586776859504134,
+   "CWE-89": 0.1553398058252427,
+   "CWE-94": 0.2541436464088398
+  },
+  "hit_by_arm": {
+   "1": 0.2222222222222222,
+   "2": 0.15948275862068967,
+   "3": 0.21518987341772153,
+   "4": 0.1686746987951807
+  }
+ }
+}

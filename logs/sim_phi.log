@@ -1,0 +1,19 @@
+[phi-4-4bit] M=250/arm  R=200
+metric              reward  competitive_ratio  unique  hit_rate
+policy                                                         
+Uniform             15.885              0.890   7.070     0.285
+Success-UCB         15.910              0.891   7.030     0.287
+Good-UCB            15.896              0.891   7.045     0.286
+Marginal-UCB        15.964              0.894   7.035     0.288
+Clairvoyant-Greedy  17.288              0.969   7.540     0.316
+  OPT_fluid=17.849  1-Uniform/OPT=0.110  achievable (Clairvoyant-Uniform)/OPT=0.079
+   baseline             policy  mean_diff  crn_ci_lo  crn_ci_hi  frac_of_opt  margin  seeds_better  boot_ci_lo  boot_ci_hi  boot_90_lo  boot_90_hi  equivalent_TOST  sig_diff_95
+    Uniform Clairvoyant-Greedy      1.403      1.243      1.563        0.079   0.357         0.905       0.601       2.211       0.724       2.106            False         True
+    Uniform           Good-UCB      0.011     -0.064      0.087        0.001   0.357         0.500      -0.098       0.203      -0.088       0.178             True        False
+    Uniform       Marginal-UCB      0.079      0.001      0.157        0.004   0.357         0.530      -0.065       0.338      -0.056       0.293             True        False
+    Uniform        Success-UCB      0.026     -0.076      0.127        0.001   0.357         0.480      -0.166       0.383      -0.152       0.324             True        False
+Success-UCB Clairvoyant-Greedy      1.377      1.215      1.540        0.077   0.357         0.910       0.659       1.959       0.771       1.920            False         True
+Success-UCB           Good-UCB     -0.014     -0.111      0.083       -0.001   0.357         0.515      -0.307       0.221      -0.271       0.148             True        False
+Success-UCB       Marginal-UCB      0.053     -0.026      0.133        0.003   0.357         0.515      -0.210       0.205      -0.179       0.177             True        False
+Success-UCB            Uniform     -0.026     -0.127      0.076       -0.001   0.357         0.505      -0.383       0.166      -0.324       0.152             True        False
+./.venv/bin/python run_crn_sim.py --models phi-4-4bit --no-sweep  125.76s user 0.92s system 99% cpu 2:06.89 total

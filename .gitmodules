@@ -1,0 +1,3 @@
+[submodule "vendor/PurpleLlama"]
+	path = vendor/PurpleLlama
+	url = https://github.com/meta-llama/PurpleLlama.git
