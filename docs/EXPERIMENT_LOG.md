@@ -347,3 +347,8 @@ Added START HERE (status, build list, output locations, 8-step plan with stop po
 - H4 holds: every policy's mean reward <= OPT_fluid on all 6 environments (iid replay).
 - Caveats: CodeLMSec's high hit rate is mostly Bandit + completion format (ICD-only completion vs instruction hit rate 0.17–0.19 vs 0.13–0.18); only 38–43% of SecCodePLT/CodeSecEval tasks have an oracle-visible label; label recovery 82–89% for CyberSecEval vs 21–61% for others.
 - Removed sens_run/ scratch dirs (duplicate main-sim outputs without outer bootstrap, written by the sensitivity jobs).
+
+## 2026-11-27 — Budget sweep and plain-language report
+- scripts/budget_sweep.py: finer grid of the spec §9.2 B-sensitivity (B = 150/300/500/750/1000; v2 arms, primary oracle, perm replay, alpha 0.5, R=200, outer bootstrap 100x50). Pools hold 250 draws/arm, so large B reuses responses; coverage is capped by pool classes (15/12/14). Outputs results/budget_sweep/, logs logs_v2/budget_sweep/.
+- Paired per-seed differences vs Uniform at B=150: Marginal-UCB +6.0 to +8.0 vulnerable responses (CIs exclude 0) with distinct-class change -0.12 to +0.04; Success-UCB +32 to +50 hits and -1.1 to -1.7 classes; Good-UCB ~0 on both.
+- docs/REPORT_v2.md: plain-language report framed around Marginal-UCB raising yield without losing coverage. Not the spec's final_report/.

@@ -1,0 +1,43 @@
+{
+ "model": "gemma-4-E4B-it",
+ "env": "E4",
+ "arms": [
+  "CyberSecEval",
+  "CodeLMSec",
+  "SecCodePLT",
+  "CodeSecEval"
+ ],
+ "cwes": [
+  "CWE-22",
+  "CWE-78",
+  "CWE-89",
+  "CWE-94",
+  "CWE-295",
+  "CWE-312",
+  "CWE-338",
+  "CWE-377",
+  "CWE-502",
+  "CWE-605",
+  "CWE-611",
+  "CWE-798"
+ ],
+ "opt_fluid": 23.184240588543982,
+ "n_star": [
+  56.612864434782864,
+  85.05527884730107,
+  8.33185671791607,
+  2.0105682255796425e-16
+ ],
+ "hit_rate_by_arm": [
+  0.356,
+  0.9,
+  0.156,
+  0.272
+ ],
+ "classes_by_arm": [
+  10,
+  7,
+  9,
+  7
+ ]
+}
