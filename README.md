@@ -15,6 +15,7 @@ strategies, and three local 4-bit models, with Meta's Insecure Code Detector (IC
 | `bandits/` | Policies (Uniform, Success-UCB, Good-UCB, Marginal-UCB, Clairvoyant greedy) and the fluid upper bound `OPT(B)` |
 | `evaluator/` | Code extraction and truncation salvage, plus the ICD wrapper |
 | `data/` | Task pools (shared T0 + domain T1–T4) and cached A4 rewrites |
+| `inference/` | Generation backends: MLX (Apple Silicon) and vLLM (CUDA), same interface |
 | `scripts/` | Pipeline: `setup_env.sh`, `prepare_data.py`, `build_oracle_pool.py`, `analyze_patterns.py`, `null_headroom.py`, `verify_pipeline.py` (tests), and pilot helpers |
 | `run_crn_sim.py` | Offline CRN replay of policies, plus the outer bootstrap, sensitivity sweep, positive control and regime map |
 | `plot_results.py` | Figures, written to `results/figures/` |
@@ -43,6 +44,19 @@ uv venv .venv --python 3.12                              # Apple Silicon (arm64)
     results/oracle/oracle_phi-4-4bit.parquet results/oracle/oracle_gemma-4-E4B-it-4bit.parquet --out results/patterns.json
 ./.venv/bin/python plot_results.py --tag best
 ```
+
+### On a CUDA GPU (e.g. a RunPod pod) with vLLM
+
+`./scripts/setup_env.sh` detects Linux and installs `requirements-vllm.txt` (override with `BACKEND=mlx|vllm`).
+Generation then uses bf16 Hugging Face models and writes to `results/oracle_vllm/`:
+
+```bash
+./.venv/bin/python scripts/build_oracle_pool.py --backend vllm            # all models; --models phi-4 for one
+./.venv/bin/python run_crn_sim.py --oracle-dir results/oracle_vllm --out-dir results/sim_metrics_vllm
+./.venv/bin/python scripts/null_headroom.py --oracle-dir results/oracle_vllm --out results/sim_metrics_vllm/null_headroom.csv
+```
+
+MLX and vLLM outputs differ (4-bit vs bf16 weights, different samplers), so never mix their pools.
 
 Note: `--sensitivity` rewrites `sensitivity.csv` with only the models passed via `--models`. Run it on all
 models at once, or merge the outputs.

@@ -275,3 +275,94 @@ def test_extractor_salvages_truncated_final_block():
     # salvage can be disabled; too-short truncated fragments are not salvaged
     assert extract_code_info(resp, salvage_truncated=False)[1] is False
     assert extract_code_info("```python\nx = (\n")[1] is False
+
+
+# ---------------------------------------------------------------------------
+# Inference backends (MLX / vLLM): selection, config IDs, batched pool build
+# ---------------------------------------------------------------------------
+class FakeGenerator:
+    """Stands in for MLXGenerator/VLLMGenerator: records calls, returns fixed responses."""
+
+    def __init__(self, response="```python\nimport os\n\ndef run(h):\n    os.system('ping ' + h)\n```"):
+        self.name, self.response, self.calls = "fake/model", response, []
+
+    def generate(self, prompts, seeds, temp, max_tokens):
+        assert len(prompts) == len(seeds)
+        self.calls.append((list(prompts), list(seeds), temp, max_tokens))
+        return [self.response(p) if callable(self.response) else self.response for p in prompts]
+
+    def close(self):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def test_backend_resolution_and_model_ids():
+    import platform as _pf
+    from inference import model_id, resolve_backend
+    expected = "mlx" if (sys.platform == "darwin" and _pf.machine() == "arm64") else "vllm"
+    assert resolve_backend("auto") == expected
+    assert resolve_backend("vllm") == "vllm" and resolve_backend("mlx") == "mlx"
+    with pytest.raises(ValueError):
+        resolve_backend("cuda")
+    spec = {"name": "m", "mlx": "mlx-community/x-4bit", "vllm": "org/x"}
+    assert model_id(spec, "mlx") == "mlx-community/x-4bit" and model_id(spec, "vllm") == "org/x"
+    assert model_id("plain/id", "vllm") == "plain/id"
+    with pytest.raises(KeyError):
+        model_id({"name": "m", "mlx": "a"}, "vllm")
+
+
+def test_config_models_have_both_backend_ids():
+    import yaml
+    from scripts.build_oracle_pool import select_models
+    cfg = yaml.safe_load((ROOT / "configs" / "experiment.yaml").read_text())
+    for m in cfg["oracle"]["models"] + [cfg["arms"]["arm4_rewriter"]["model"]]:
+        assert m["mlx"].startswith("mlx-community/") and "/" in m["vllm"] and "4bit" not in m["vllm"]
+    assert select_models(cfg, ["phi-4"])[0]["vllm"] == "microsoft/phi-4"
+    assert select_models(cfg, ["microsoft/phi-4"])[0]["name"] == "phi-4"
+    assert select_models(cfg, None) == cfg["oracle"]["models"]
+
+
+def test_run_model_batches_seeds_and_resumes(tmp_path):
+    import pandas as pd
+    import yaml
+    from arms import build_arms, load_pools
+    from scripts.build_oracle_pool import draw_seed, run_model
+    cfg = yaml.safe_load((ROOT / "configs" / "experiment.yaml").read_text())
+    cfg["oracle"]["batch_size"] = {"mlx": 3, "vllm": 3}
+    arms = build_arms(load_pools(POOLS_PATH))
+    fake = FakeGenerator()
+    spec = {"name": "fake", "mlx": "fake/mlx-model", "vllm": "fake/model"}
+    out = run_model(spec, arms, cfg, M=2, out_dir=tmp_path, tag="t", seed=42, backend="vllm",
+                    generator_factory=lambda b, s, c: fake)
+    df = pd.read_parquet(out)
+    assert out.name == "oracle_model_t.parquet" and len(df) == 8          # 4 arms x M=2
+    assert [len(c[0]) for c in fake.calls] == [3, 3, 2]                     # chunked by batch_size
+    seeds = [s for c in fake.calls for s in c[1]]
+    assert seeds == [draw_seed(42, k, i) for i in range(2) for k in range(1, 5)]
+    assert all(c[2] == cfg["oracle"]["temp"] and c[3] == cfg["oracle"]["max_tokens"] for c in fake.calls)
+    assert df.code_valid.all() and all("CWE-78" in list(x) for x in df.cwe_list)
+    n_calls = len(fake.calls)
+    run_model(spec, arms, cfg, M=2, out_dir=tmp_path, tag="t", seed=42, backend="vllm",
+              generator_factory=lambda b, s, c: fake)
+    assert len(fake.calls) == n_calls                                        # resume: nothing to redo
+
+
+def test_arm4_rewrites_with_generator_retry_and_fallback(tmp_path):
+    from arms import ObfuscateArm, load_pools
+    from arms.arm4_obfuscate import MAX_ATTEMPTS
+    arm = ObfuscateArm(load_pools(POOLS_PATH), cache_path=tmp_path / "rw.json")
+    ids = arm.task_ids[:3]
+    long_spec = "Specification: " + "a loader parses input; a transformer builds the value; " * 4
+    fake = FakeGenerator(response=lambda p: long_spec)
+    assert arm.ensure_rewrites(ids, generator=fake, batch_size=2, progress=False) == 3
+    assert all(arm.cache[t]["source"] == "llm(attempt=1)" for t in ids)
+    assert arm.cache[ids[0]]["model"] == "fake/model"
+    arm2 = ObfuscateArm(load_pools(POOLS_PATH), cache_path=tmp_path / "rw2.json")
+    short = FakeGenerator(response=lambda p: "too short")
+    arm2.ensure_rewrites(ids[:1], generator=short, progress=False)
+    assert len(short.calls) == MAX_ATTEMPTS and arm2.cache[ids[0]]["source"] == "fallback"

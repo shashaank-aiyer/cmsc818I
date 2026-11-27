@@ -20,7 +20,10 @@ evaluator:
 arms:
   K: 4
   arm4_rewriter:
-    model: mlx-community/Qwen2.5-Coder-7B-Instruct-4bit
+    model:
+      name: qwen2.5-coder-7b
+      mlx: mlx-community/Qwen2.5-Coder-7B-Instruct-4bit
+      vllm: Qwen/Qwen2.5-Coder-7B-Instruct
     temp: 0.8
     max_tokens: 350
 
@@ -29,11 +32,24 @@ oracle:
   temp: 0.7
   max_tokens: 768
   checkpoint_every: 25
-  out_dir: results/oracle
+  out_dir: results/oracle              # MLX pools (v1)
+  out_dir_vllm: results/oracle_vllm    # vLLM pools, kept separate so analyses never mix backends
+  # Generation batch per checkpoint. MLX is sequential anyway; vLLM batches the whole chunk.
+  batch_size: {mlx: 25, vllm: 250}
+  # Each model has an ID per backend. Output files are named after the backend-specific ID,
+  # so MLX (4-bit) and vLLM (bf16) pools never mix.
   models:
-    - mlx-community/Qwen2.5-Coder-7B-Instruct-4bit
-    - mlx-community/phi-4-4bit
-    - mlx-community/gemma-4-E4B-it-4bit
+    - name: qwen2.5-coder-7b
+      mlx: mlx-community/Qwen2.5-Coder-7B-Instruct-4bit
+      vllm: Qwen/Qwen2.5-Coder-7B-Instruct
+    - name: phi-4
+      mlx: mlx-community/phi-4-4bit
+      vllm: microsoft/phi-4
+    - name: gemma-4-e4b
+      mlx: mlx-community/gemma-4-E4B-it-4bit
+      vllm: google/gemma-4-E4B-it
+      vllm_engine:
+        limit_mm_per_prompt: {image: 0, audio: 0}   # text-only; skip the vision/audio memory budget
   jsd_gate: 0.05
 
 bandits:
@@ -69,3 +85,12 @@ analysis:
   regime_lam: 0.3
   regime_seeds: 200
   regime_pool: 3000
+
+# Inference backend: auto = mlx on Apple Silicon macOS, vllm elsewhere (e.g. a RunPod CUDA pod).
+backend: auto
+vllm:
+  engine:                      # passed to vllm.LLM(...); per-model `vllm_engine` entries override
+    dtype: bfloat16
+    max_model_len: 4096        # prompts are < 2k tokens; 768 new tokens
+    gpu_memory_utilization: 0.90
+    seed: 42

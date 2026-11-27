@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import run_crn_sim as sim  # noqa: E402
 
-MODELS = ["Qwen2.5-Coder-7B-Instruct-4bit", "phi-4-4bit", "gemma-4-E4B-it-4bit"]
+MODELS = ["Qwen2.5-Coder-7B-Instruct-4bit", "phi-4-4bit", "gemma-4-E4B-it-4bit"]  # v1 MLX pools
 
 def headroom(sets, cfg, R, seed):
     per, _, _, _, opt, _ = sim.simulate_env(sets, cfg, R, seed, policies=["Uniform", "Clairvoyant-Greedy"],
@@ -24,13 +24,23 @@ def headroom(sets, cfg, R, seed):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--reps", type=int, default=20); ap.add_argument("--R", type=int, default=50)
+    ap.add_argument("--oracle-dir", default="results/oracle"); ap.add_argument("--out", default=None)
+    ap.add_argument("--models", nargs="*", default=None, help="slugs (default: v1 MODELS for results/oracle, else all files)")
     a = ap.parse_args()
     cfg = yaml.safe_load((ROOT / "configs/experiment.yaml").read_text())
     rows = []
+    odir = ROOT / a.oracle_dir
+    if a.models:
+        models = a.models
+    elif a.oracle_dir.rstrip("/") == "results/oracle":
+        models = MODELS
+    else:
+        models = sorted(p.stem[len("oracle_"):] for p in odir.glob("oracle_*.parquet")
+                        if not any(t in p.stem for t in ("_pilot", "_dryrun")))
     for samp in ["iid", "perm"]:
         sim.SAMPLING = samp
-        for slug in MODELS:
-            sets, _ = sim.load_oracle(ROOT / f"results/oracle/oracle_{slug}.parquet")
+        for slug in models:
+            sets, _ = sim.load_oracle(ROOT / a.oracle_dir / f"oracle_{slug}.parquet")
             real = headroom(sets, cfg, a.R, 123_000)
             pooled = [s for arm in sets for s in arm]
             rng = np.random.default_rng(7)
@@ -44,7 +54,8 @@ def main():
                          "null_p95": np.quantile(null, 0.95), "null_max": null.max(),
                          "p_value": (1 + (null >= real).sum()) / (1 + len(null))})
             print(rows[-1], flush=True)
-    pd.DataFrame(rows).to_csv(ROOT / "results/sim_metrics/null_headroom.csv", index=False)
+    out = ROOT / (a.out or "results/sim_metrics/null_headroom.csv"); out.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows).to_csv(out, index=False)
 
 if __name__ == "__main__":
     main()

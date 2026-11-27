@@ -326,11 +326,13 @@ def main():
     ap.add_argument("--sensitivity", action="store_true",
                     help="alpha x B sensitivity on each model + synthetic trap env (rho=1)")
     ap.add_argument("--regime", action="store_true", help="run only the regime map")
+    ap.add_argument("--oracle-dir", default="results/oracle", help="e.g. results/oracle_vllm")
+    ap.add_argument("--out-dir", default="results/sim_metrics", help="e.g. results/sim_metrics_vllm")
     a = ap.parse_args()
     global SAMPLING
     SAMPLING = a.sampling
 
-    out_dir = ROOT / "results" / "sim_metrics"
+    out_dir = ROOT / a.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     if a.regime:
         print("[regime] map of when adaptive selection pays off")
@@ -339,7 +341,7 @@ def main():
     if not a.sweep_only:
         suffix = f"_{a.tag}" if a.tag else ""
         pat = re.compile(r"^oracle_(.+?)%s\.parquet$" % re.escape(suffix))
-        files = sorted(p for p in (ROOT / "results" / "oracle").glob(f"oracle_*{suffix}.parquet")
+        files = sorted(p for p in (ROOT / a.oracle_dir).glob(f"oracle_*{suffix}.parquet")
                        if pat.match(p.name) and (a.tag or not re.search(r"_(pilot|dryrun|bundle)", p.name)))
         if a.models:
             files = [f for f in files if pat.match(f.name).group(1) in a.models]

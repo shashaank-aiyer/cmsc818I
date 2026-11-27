@@ -1,13 +1,12 @@
 """Phase 4: offline CRN oracle pool. M draws per arm per target model, evaluated immediately.
 
 Full run:   ./.venv/bin/python scripts/build_oracle_pool.py
-Dry run:    ./.venv/bin/python scripts/build_oracle_pool.py --M 3 \
-                --models mlx-community/Qwen2.5-Coder-7B-Instruct-4bit --tag dryrun
+Dry run:    ./.venv/bin/python scripts/build_oracle_pool.py --M 3 --models qwen2.5-coder-7b --tag dryrun
+Backend:    --backend auto (default; MLX on Apple Silicon, vLLM elsewhere) | mlx | vllm
 """
 from __future__ import annotations
 
 import argparse
-import gc
 import itertools
 import json
 import sys
@@ -22,9 +21,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from arms import build_arms, load_pools  # noqa: E402
-from arms.arm4_obfuscate import REWRITER_MODEL  # noqa: E402
 from bandits.bounds import empirical_rate_matrix  # noqa: E402
 from evaluator import detect_cwes_sorted, extract_code_info, set_ruleset  # noqa: E402
+from inference import make_generator, model_id, resolve_backend  # noqa: E402
 
 COLUMNS = ["model", "arm_id", "draw_id", "task_id", "prompt", "raw_response", "code_valid",
            "cwe_list", "num_cwes", "code_salvaged"]
@@ -34,27 +33,18 @@ def slug(model: str) -> str:
     return model.split("/")[-1]
 
 
-# ---------------------------------------------------------------------------- model mgmt
-def load_model(name: str):
-    from mlx_lm import load
-    print(f"[load] {name}", flush=True)
-    return load(name)
-
-
-def free_model() -> None:
-    """Call after `del model, tokenizer` in the caller's scope."""
-    import mlx.core as mx
-    gc.collect()
-    (mx.clear_cache if hasattr(mx, "clear_cache") else mx.metal.clear_cache)()
-
-
-def chat_prompt(tokenizer, prompt: str) -> str:
-    msgs = [{"role": "user", "content": prompt}]
-    try:  # disables Gemma-style thinking; ignored by templates without the flag
-        return tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True,
-                                             enable_thinking=False)
-    except TypeError:
-        return tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+# ---------------------------------------------------------------------------- models
+def select_models(cfg: dict, requested: list[str] | None) -> list:
+    """Config entries for the requested models (matched by `name` or any backend ID).
+    Unknown strings are passed through as raw model IDs."""
+    specs = cfg["oracle"]["models"]
+    if not requested:
+        return specs
+    out = []
+    for r in requested:
+        hit = [m for m in specs if isinstance(m, dict) and r in (m.get("name"), m.get("mlx"), m.get("vllm"))]
+        out.append(hit[0] if hit else r)
+    return out
 
 
 # ---------------------------------------------------------------------------- planning
@@ -108,96 +98,106 @@ def heterogeneity_report(df: pd.DataFrame, K: int) -> dict:
 
 
 # ---------------------------------------------------------------------------- main loop
-def ensure_arm4(arm4, task_ids: list[str], seed: int) -> None:
+def ensure_arm4(arm4, task_ids: list[str], seed: int, cfg: dict, backend: str) -> None:
     missing = arm4.missing(task_ids)
     if not missing:
         print(f"[arm4] all {len(set(task_ids))} needed rewrites cached")
         return
-    print(f"[arm4] generating {len(missing)} rewrites with {REWRITER_MODEL}")
-    model, tok = load_model(REWRITER_MODEL)
-    try:
-        arm4.ensure_rewrites(missing, model=model, tokenizer=tok, seed=seed)
-    finally:
-        del model, tok
-        free_model()
+    spec = cfg["arms"]["arm4_rewriter"]["model"]
+    print(f"[arm4] generating {len(missing)} rewrites with {model_id(spec, backend)}")
+    with make_generator(backend, spec, cfg) as gen:
+        bs = 10 if backend == "mlx" else len(missing)
+        arm4.ensure_rewrites(missing, generator=gen, seed=seed, batch_size=bs)
 
 
-def run_model(model_name: str, arms: dict, cfg: dict, M: int, out_dir: Path, tag: str,
-              seed: int) -> Path:
-    from mlx_lm import generate
-    from mlx_lm.sample_utils import make_sampler
-    import mlx.core as mx
+def evaluate_row(model_name: str, k: int, i: int, task: dict, prompt: str, raw: str) -> dict:
+    code, valid, salvaged = extract_code_info(raw)
+    cwes = detect_cwes_sorted(code) if valid else []
+    return {"model": model_name, "arm_id": k, "draw_id": i, "task_id": task["task_id"],
+            "prompt": prompt, "raw_response": raw, "code_valid": bool(valid),
+            "cwe_list": cwes, "num_cwes": len(cwes), "code_salvaged": bool(salvaged)}
 
+
+def append_rows(df: pd.DataFrame, rows: list[dict]) -> pd.DataFrame:
+    new = pd.DataFrame(rows, columns=COLUMNS)
+    return pd.concat([df, new], ignore_index=True) if len(df) else new
+
+
+def run_model(spec, arms: dict, cfg: dict, M: int, out_dir: Path, tag: str, seed: int,
+              backend: str = "auto", generator_factory=None) -> Path:
+    """Generate and scan all missing draws for one model; resumable via the output parquet.
+
+    `generator_factory(backend, spec, cfg)` defaults to inference.make_generator (tests inject a fake).
+    """
+    backend = resolve_backend(backend)
+    factory = generator_factory or make_generator
+    model_name = model_id(spec, backend)
     ocfg = cfg["oracle"]
     out = out_dir / f"oracle_{slug(model_name)}{'_' + tag if tag else ''}.parquet"
     plan = draw_plan(arms, M, seed)
-    ensure_arm4(arms[4], [t["task_id"] for k, _, t in plan if k == 4], seed)
+    if 4 in arms and hasattr(arms[4], "missing"):
+        ensure_arm4(arms[4], [t["task_id"] for k, _, t in plan if k == 4], seed, cfg, backend)
 
     df = read_existing(out)
     done = set(zip(df.arm_id.astype(int), df.draw_id.astype(int))) if len(df) else set()
     todo = [p for p in plan if (p[0], p[1]) not in done]
-    print(f"[{slug(model_name)}] {len(done)} rows on disk, {len(todo)} to generate -> {out}")
+    print(f"[{slug(model_name)}|{backend}] {len(done)} rows on disk, {len(todo)} to generate -> {out}")
     if not todo:
         return out
 
-    model, tok = load_model(model_name)
-    sampler = make_sampler(temp=ocfg["temp"])
-    buf, t0 = [], time.time()
-    try:
-        for j, (k, i, task) in enumerate(todo, 1):
-            prompt = arms[k].format_prompt(task)
-            mx.random.seed(draw_seed(seed, k, i))
-            raw = generate(model, tok, prompt=chat_prompt(tok, prompt),
-                           max_tokens=ocfg["max_tokens"], sampler=sampler, verbose=False)
-            code, valid, salvaged = extract_code_info(raw)
-            cwes = detect_cwes_sorted(code) if valid else []
-            buf.append({"model": model_name, "arm_id": k, "draw_id": i, "task_id": task["task_id"],
-                        "prompt": prompt, "raw_response": raw, "code_valid": bool(valid),
-                        "cwe_list": cwes, "num_cwes": len(cwes), "code_salvaged": bool(salvaged)})
-            el = time.time() - t0
-            print(f"  [{j}/{len(todo)}] arm={k} draw={i} task={task['task_id']} valid={valid} "
-                  f"cwes={cwes} ({el / j:.1f}s/draw)", flush=True)
-            if len(buf) >= ocfg["checkpoint_every"] or j == len(todo):
-                df = pd.concat([df, pd.DataFrame(buf, columns=COLUMNS)], ignore_index=True) if len(df) \
-                    else pd.DataFrame(buf, columns=COLUMNS)
-                write_atomic(df, out)
-                buf = []
-    finally:
-        if buf:  # crash path: persist whatever finished
-            df = pd.concat([df, pd.DataFrame(buf, columns=COLUMNS)], ignore_index=True) if len(df) \
-                else pd.DataFrame(buf, columns=COLUMNS)
-            write_atomic(df, out)
-        del model, tok
-        free_model()
+    bs = ocfg.get("batch_size", {}).get(backend, ocfg.get("checkpoint_every", 25)) \
+        if isinstance(ocfg.get("batch_size"), dict) else ocfg.get("batch_size", 25)
+    t0, n_done = time.time(), 0
+    with factory(backend, spec, cfg) as gen:
+        for start in range(0, len(todo), bs):
+            chunk = todo[start:start + bs]
+            prompts = [arms[k].format_prompt(task) for k, _, task in chunk]
+            seeds = [draw_seed(seed, k, i) for k, i, _ in chunk]
+            raws = gen.generate(prompts, seeds, temp=ocfg["temp"], max_tokens=ocfg["max_tokens"])
+            rows = [evaluate_row(model_name, k, i, task, p, raw)
+                    for (k, i, task), p, raw in zip(chunk, prompts, raws)]
+            df = append_rows(df, rows)
+            write_atomic(df, out)  # checkpoint after every chunk
+            n_done += len(chunk)
+            hits = sum(r["num_cwes"] > 0 for r in rows)
+            print(f"  [{n_done}/{len(todo)}] chunk of {len(chunk)}: valid="
+                  f"{sum(r['code_valid'] for r in rows)} hits={hits} "
+                  f"({(time.time() - t0) / n_done:.2f}s/draw)", flush=True)
     return out
 
 
 def main() -> int:
     cfg = yaml.safe_load((ROOT / "configs" / "experiment.yaml").read_text())
     ap = argparse.ArgumentParser()
-    ap.add_argument("--models", nargs="+", default=cfg["oracle"]["models"])
+    ap.add_argument("--models", nargs="+", default=None,
+                    help="model names or IDs from configs/experiment.yaml (default: all)")
+    ap.add_argument("--backend", default=cfg.get("backend", "auto"), choices=["auto", "mlx", "vllm"])
     ap.add_argument("--M", type=int, default=cfg["oracle"]["M"])
-    ap.add_argument("--out-dir", default=cfg["oracle"]["out_dir"])
+    ap.add_argument("--out-dir", default=None,
+                    help="default: oracle.out_dir (mlx) or oracle.out_dir_vllm (vllm)")
     ap.add_argument("--tag", default="", help="filename suffix, e.g. 'dryrun'")
     ap.add_argument("--seed", type=int, default=cfg["seed"])
     ap.add_argument("--strict-gate", action="store_true", help="exit 1 if mean JSD <= threshold")
     args = ap.parse_args()
 
     set_ruleset(cfg.get("evaluator", {}).get("icd_ruleset", "full"))
-    out_dir = ROOT / args.out_dir
+    backend = resolve_backend(args.backend)
+    print(f"[backend] {backend}")
+    default_dir = cfg["oracle"]["out_dir_vllm"] if backend == "vllm" else cfg["oracle"]["out_dir"]
+    out_dir = ROOT / (args.out_dir or default_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     arms = build_arms(load_pools())
     K = len(arms)
     gate_ok = True
-    for m in args.models:
-        out = run_model(m, arms, cfg, args.M, out_dir, args.tag, args.seed)
+    for m in select_models(cfg, args.models):
+        out = run_model(m, arms, cfg, args.M, out_dir, args.tag, args.seed, backend=backend)
         df = pd.read_parquet(out)
         df = df[df.draw_id < args.M]
         rep = heterogeneity_report(df, K)
         rep_path = out.with_name(out.stem.replace("oracle_", "hetero_") + ".json")
         rep_path.write_text(json.dumps(rep, indent=1))
         thr = cfg["oracle"]["jsd_gate"]
-        print(f"\n[{slug(m)}] rows={len(df)} code_valid={df.code_valid.mean():.2%} "
+        print(f"\n[{slug(model_id(m, backend))}] rows={len(df)} code_valid={df.code_valid.mean():.2%} "
               f"hit_rate={(df.num_cwes > 0).mean():.2%} CWEs={rep['cwes']}")
         for pair, v in rep["pairwise_jsd"].items():
             print(f"   JSD(arm {pair}) = {v:.4f}")

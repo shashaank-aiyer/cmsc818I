@@ -289,3 +289,12 @@ reward, null and regime tables (numbers moved into the text), silent-failures pa
 - Pre-USENIX version saved in the session scratchpad only.
 
 - Bibliography made self-contained: final_report/ref.bib (all 15 cited entries, midterm keys verified online; Bubeck pages corrected to 601-623); ref_final.bib removed. Compiled main.pdf (8 pages) added.
+
+## 2026-11-27 — Spec v2: dataset arms
+AGENT_SPEC.md rewritten (v1 kept at docs/AGENT_SPEC_v1.md). Arms become datasets (CyberSecEval, CodeLMSec, SecCodePLT, CodeSecEval); oracle widened to ICD ∪ Bandit; prefix subtraction for completion prompts. Verified sources; found UCSB-SURFI/SeCodePLT python_secure_coding parquet is C/C++ with empty prompts (unusable), Python SecCodePLT data is gated at Virtue-AI-HUB/SecCodePLT; CodeLMSec prompts are a Google Drive download.
+
+## 2026-11-27 — vLLM backend
+Added inference/ (MLXGenerator, VLLMGenerator, make_generator; auto-select by platform). build_oracle_pool.py and arm4 rewrites now generate in batches through it; config gives each model an mlx and a vllm ID; vLLM pools go to results/oracle_vllm/; run_crn_sim/null_headroom take --oracle-dir/--out-dir. Requirements split (requirements-mlx.txt, requirements-vllm.txt with vllm==0.34.0); setup_env.sh detects Linux/GPU and inits the PurpleLlama submodule. Tests 26 -> 30 pass. Regression: regenerating draw 0 of all 4 arms on Qwen via the new MLX path gave byte-identical responses to the v1 pool. vLLM path not yet run (no GPU here).
+
+## 2026-11-27 — Spec v2 handoff section
+Added START HERE (status, build list, output locations, 8-step plan with stop points, integrity rules) and a dataset primer to AGENT_SPEC.md so a fresh agent on a RunPod pod can run v2 without this history.

@@ -1,13 +1,24 @@
 #!/usr/bin/env bash
 # Phase 1: environment + Meta CodeShield (ICD) setup. Run from repo root.
+# Works on Apple Silicon macOS (MLX backend) and Linux + NVIDIA GPU (vLLM backend, e.g. RunPod).
+# Override detection with BACKEND=mlx or BACKEND=vllm.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PY=./.venv/bin/python
 PIP=./.venv/bin/pip
 
-# 1. Architecture check
-$PY -c "import platform; assert platform.machine() == 'arm64', platform.machine()"
+# 1. Pick the inference backend
+if [ -z "${BACKEND:-}" ]; then
+  if [ "$(uname -s)" = "Darwin" ] && [ "$(uname -m)" = "arm64" ]; then BACKEND=mlx; else BACKEND=vllm; fi
+fi
+echo "[setup] backend=$BACKEND"
+if [ "$BACKEND" = "mlx" ]; then
+  $PY -c "import platform; assert platform.machine() == 'arm64', 'MLX needs Apple Silicon'"
+else
+  command -v nvidia-smi >/dev/null && nvidia-smi --query-gpu=name,memory.total --format=csv,noheader \
+    || echo "[setup] WARNING: nvidia-smi not found; vLLM needs an NVIDIA GPU"
+fi
 
 # uv-created venvs ship without pip; bootstrap it inside the venv
 if [ ! -x "$PIP" ]; then
@@ -18,9 +29,14 @@ $PIP install --upgrade pip
 
 # 2. Core requirements (semgrep pinned to 1.51.0)
 $PIP install -r requirements.txt
+$PIP install -r "requirements-$BACKEND.txt"
 
-# 3. Sparse-clone PurpleLlama (CodeShield + instruct dataset)
-if [ ! -d vendor/PurpleLlama/.git ]; then
+# 3. PurpleLlama (CodeShield + instruct dataset). In a git clone of this repo it is a submodule;
+#    otherwise sparse-clone it.
+if [ -f .gitmodules ] && git rev-parse --git-dir >/dev/null 2>&1; then
+  git submodule update --init vendor/PurpleLlama
+fi
+if [ ! -e vendor/PurpleLlama/.git ]; then
   mkdir -p vendor
   git clone --depth 1 --filter=blob:none --sparse \
     https://github.com/meta-llama/PurpleLlama.git vendor/PurpleLlama

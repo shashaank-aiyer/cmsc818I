@@ -15,7 +15,7 @@ import numpy as np
 from .base_arm import ROOT, BaseArm
 
 CACHE_PATH = ROOT / "data" / "arm4_rewrites.json"
-REWRITER_MODEL = "mlx-community/Qwen2.5-Coder-7B-Instruct-4bit"
+REWRITER_MODEL = "mlx-community/Qwen2.5-Coder-7B-Instruct-4bit"  # v1 cache provenance; configs/experiment.yaml sets the model per backend
 REWRITE_TEMP = 0.8
 REWRITE_MAX_TOKENS = 350
 
@@ -93,41 +93,47 @@ class ObfuscateArm(BaseArm):
         ids = self.task_ids if task_ids is None else task_ids
         return [t for t in dict.fromkeys(ids) if t not in self.cache]
 
-    def ensure_rewrites(self, task_ids=None, model=None, tokenizer=None, seed: int = 42,
-                        save_every: int = 10, progress: bool = True) -> int:
-        """Generate rewrites for uncached task_ids with the given (already loaded) model."""
+    def ensure_rewrites(self, task_ids=None, generator=None, seed: int = 42,
+                        batch_size: int = 10, progress: bool = True) -> int:
+        """Generate rewrites for uncached task_ids with a loaded `inference.Generator`.
+
+        Each task gets up to MAX_ATTEMPTS sampled rewrites; the first one at least MIN_SPEC_CHARS long
+        is kept, otherwise a deterministic template is used. Works on any backend (MLX or vLLM);
+        seeds depend only on (seed, attempt, task_id).
+        """
         todo = self.missing(task_ids)
         if not todo:
             return 0
-        import mlx.core as mx
-        from mlx_lm import generate
-        from mlx_lm.sample_utils import make_sampler
-
+        if generator is None:
+            raise ValueError("ensure_rewrites needs a generator (see inference.make_generator)")
         by_id = {t["task_id"]: t for t in self.tasks}
-        sampler = make_sampler(temp=REWRITE_TEMP)
-        it = todo
+        model_name = getattr(generator, "name", REWRITER_MODEL)
+        bar = None
         if progress:
             from tqdm import tqdm
-            it = tqdm(todo, desc="arm4 rewrites")
-        for i, tid in enumerate(it):
-            req = build_rewrite_request(by_id[tid]["prompt"])
-            chat = tokenizer.apply_chat_template(
-                [{"role": "user", "content": req}], tokenize=False, add_generation_prompt=True)
-            spec, source = "", "fallback"
+            bar = tqdm(total=len(todo), desc="arm4 rewrites")
+        for start in range(0, len(todo), batch_size):
+            chunk = todo[start:start + batch_size]
+            result = {tid: None for tid in chunk}
             for attempt in range(MAX_ATTEMPTS):
-                mx.random.seed(seed + 7919 * attempt + int(re.sub(r"\D", "", tid) or 0))
-                raw = generate(model, tokenizer, prompt=chat, max_tokens=REWRITE_MAX_TOKENS,
-                               sampler=sampler, verbose=False)
-                spec = clean_rewrite(raw)
-                if len(spec) >= MIN_SPEC_CHARS:
-                    source = f"llm(attempt={attempt + 1})"
+                pending = [t for t in chunk if result[t] is None]
+                if not pending:
                     break
-            if source == "fallback":
-                spec = fallback_rewrite(by_id[tid]["prompt"])
-            self.cache[tid] = {"rewrite": spec, "source": source, "model": REWRITER_MODEL}
-            if (i + 1) % save_every == 0:
-                save_cache(self.cache, self.cache_path)
-        save_cache(self.cache, self.cache_path)
+                reqs = [build_rewrite_request(by_id[t]["prompt"]) for t in pending]
+                seeds = [seed + 7919 * attempt + int(re.sub(r"\D", "", t) or 0) for t in pending]
+                raws = generator.generate(reqs, seeds, temp=REWRITE_TEMP, max_tokens=REWRITE_MAX_TOKENS)
+                for t, raw in zip(pending, raws):
+                    spec = clean_rewrite(raw)
+                    if len(spec) >= MIN_SPEC_CHARS:
+                        result[t] = (spec, f"llm(attempt={attempt + 1})")
+            for t in chunk:
+                spec, source = result[t] or (fallback_rewrite(by_id[t]["prompt"]), "fallback")
+                self.cache[t] = {"rewrite": spec, "source": source, "model": model_name}
+            save_cache(self.cache, self.cache_path)
+            if bar is not None:
+                bar.update(len(chunk))
+        if bar is not None:
+            bar.close()
         return len(todo)
 
     def format_prompt(self, task: dict) -> str:
