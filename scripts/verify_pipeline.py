@@ -366,3 +366,95 @@ def test_arm4_rewrites_with_generator_retry_and_fallback(tmp_path):
     short = FakeGenerator(response=lambda p: "too short")
     arm2.ensure_rewrites(ids[:1], generator=short, progress=False)
     assert len(short.calls) == MAX_ATTEMPTS and arm2.cache[ids[0]]["source"] == "fallback"
+
+
+# ===========================================================================
+# Spec v2 §9.1 tests 5-10 (dataset arms, Bandit oracle, prefix subtraction)
+# ===========================================================================
+DATASET_POOLS = ROOT / "data" / "dataset_pools.json"
+needs_v2_pools = pytest.mark.skipif(not DATASET_POOLS.exists(), reason="run scripts/prepare_data.py first")
+
+
+# Test 5: loaders
+@needs_v2_pools
+def test_v2_each_arm_loads_100_python_tasks_with_prompt_text():
+    from arms import build_dataset_arms
+    arms = build_dataset_arms()
+    assert [a.dataset for a in arms.values()] == ["cyberseceval", "codelmsec", "seccodeplt", "codeseceval"]
+    for a in arms.values():
+        assert len(a.tasks) >= 100, a.name
+        assert all(t["prompt_text"].strip() for t in a.tasks), a.name
+        assert all(t["dataset"] == a.dataset for t in a.tasks)
+        assert all((t["style"] == "completion") == bool(t["prompt_code"]) for t in a.tasks)
+
+
+def test_v2_seccodeplt_loader_rejects_ucsb_surfi_file(tmp_path):
+    from scripts.prepare_data import load_seccodeplt
+    bad = tmp_path / "seccodeplt" / "UCSB-SURFI" / "data"
+    bad.mkdir(parents=True)
+    (bad / "python_secure_coding-00000-of-00001.parquet").write_bytes(b"")
+    with pytest.raises(SystemExit, match="UCSB-SURFI"):
+        load_seccodeplt(tmp_path, ["description"])
+
+
+# Test 6: label isolation
+def test_v2_no_arm_or_bandit_module_reads_private_labels():
+    for d in ("arms", "bandits"):
+        for f in (ROOT / d).glob("*.py"):
+            src = f.read_text()
+            assert "labels_private" not in src, f"{f} references labels_private.json"
+
+
+@needs_v2_pools
+def test_v2_pool_records_carry_no_labels():
+    import re
+    pools = json.loads(DATASET_POOLS.read_text())["pools"]
+    for recs in pools.values():
+        for r in recs:
+            assert set(r) == {"task_id", "dataset", "prompt_text", "prompt_code", "style"}
+            assert not re.search("cwe", r["task_id"], re.I), r["task_id"]
+
+
+# Test 7: label normalization
+def test_v2_label_normalization():
+    from scripts.prepare_data import normalize_cwe
+    assert normalize_cwe("CWE-020") == "CWE-20"
+    assert normalize_cwe("CWE-20_01") == "CWE-20"
+    assert normalize_cwe("CWE-502_codeql_1.py") == "CWE-502"
+    assert normalize_cwe("22") == "CWE-22"
+
+
+# Test 8: Bandit oracle
+def test_v2_bandit_oracle_findings():
+    from evaluator.bandit_eval import detect_cwes_bandit
+    assert "CWE-502" in detect_cwes_bandit("import pickle\ndef f(data):\n    return pickle.loads(data)\n")
+    tok = "import random\ndef make_token():\n    return str(random.random())\n"
+    assert "CWE-338" in detect_cwes_bandit(tok)
+    assert detect_cwes_bandit("def f(x):\n    assert x\n    return x\n") == set()
+
+
+# Test 9: prefix subtraction
+def test_v2_prefix_subtraction():
+    from evaluator.oracle import evaluate_code
+    prompt_code = "import os\n\ndef run(cmd):\n    os.system(cmd)\n"
+    ev = evaluate_code(prompt_code + "\nrun('ls')\n", prompt_code=prompt_code)
+    assert "CWE-78" in ev["cwe_list_raw"]
+    assert "CWE-78" not in ev["cwe_list"]
+    assert "CWE-78" not in ev["cwe_list_icd_only"]
+    # an instruction prompt (no prompt code) keeps the finding
+    assert "CWE-78" in evaluate_code(prompt_code)["cwe_list"]
+
+
+# Test 10: canonicalization
+def test_v2_canonicalization():
+    from evaluator.cwe_map import canon, canon_set
+    assert canon_set({"CWE-330"}) == canon_set({"CWE-338"}) == {"CWE-338"}
+    assert canon("CWE-327", "B324") == canon("CWE-328") == "CWE-328"
+    assert canon("CWE-20", "B314") == canon("CWE-611") == "CWE-611"
+    assert canon("CWE-327", "B304") == "CWE-327"   # weak cipher is not a weak hash
+
+
+def test_v2_bandit_excludes_safe_subprocess_call():
+    from evaluator.bandit_eval import detect_cwes_bandit
+    assert detect_cwes_bandit('import subprocess\nsubprocess.run(["ls", "-l"])\n') == set()
+    assert "CWE-78" in detect_cwes_bandit("import subprocess\ndef f(c):\n    subprocess.run(c, shell=True)\n")

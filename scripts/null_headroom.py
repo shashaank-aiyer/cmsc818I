@@ -45,9 +45,10 @@ def main():
             pooled = [s for arm in sets for s in arm]
             rng = np.random.default_rng(7)
             null = []
+            K, n = len(sets), len(pooled) // len(sets)   # pseudo-arms match the real pool size (250 in v1)
             for i in range(a.reps):
                 idx = rng.permutation(len(pooled))
-                fake = [[pooled[j] for j in idx[k * 250:(k + 1) * 250]] for k in range(4)]
+                fake = [[pooled[j] for j in idx[k * n:(k + 1) * n]] for k in range(K)]
                 null.append(headroom(fake, cfg, a.R, 123_000))
             null = np.array(null)
             rows.append({"sampling": samp, "model": slug, "real": real, "null_mean": null.mean(),

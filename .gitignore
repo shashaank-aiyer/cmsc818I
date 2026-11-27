@@ -12,3 +12,11 @@ __MACOSX/
 final_report/
 *.zip
 /*.pdf
+
+# Local secrets (HF_TOKEN)
+.env
+.env.*
+
+# Raw downloads of gated / unlicensed datasets: re-fetch with scripts/fetch_datasets.py (pinned in data/sources/MANIFEST.json)
+/data/sources/seccodeplt/
+/data/sources/codeseceval/

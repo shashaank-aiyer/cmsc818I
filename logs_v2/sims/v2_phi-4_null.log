@@ -1,0 +1,2 @@
+{'sampling': 'iid', 'model': 'phi-4', 'real': np.float64(0.09089519367091324), 'null_mean': np.float64(0.04477054711810181), 'null_p95': np.float64(0.08451660321224812), 'null_max': np.float64(0.1112143133746202), 'p_value': np.float64(0.04477611940298507)}
+{'sampling': 'perm', 'model': 'phi-4', 'real': np.float64(0.10436142931356603), 'null_mean': np.float64(0.06262137193453111), 'null_p95': np.float64(0.11101088485768916), 'null_max': np.float64(0.14813239220246088), 'p_value': np.float64(0.05970149253731343)}

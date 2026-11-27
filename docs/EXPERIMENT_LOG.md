@@ -298,3 +298,52 @@ Added inference/ (MLXGenerator, VLLMGenerator, make_generator; auto-select by pl
 
 ## 2026-11-27 — Spec v2 handoff section
 Added START HERE (status, build list, output locations, 8-step plan with stop points, integrity rules) and a dataset primer to AGENT_SPEC.md so a fresh agent on a RunPod pod can run v2 without this history.
+
+## 2026-11-27 — v2 run start (RunPod, RTX A6000 48 GB)
+- Decision (user): CodeLMSec source = the committed `CodeLMSec/` folder at repo root (200 Python prompts, 10 CWE folders), used in place of uploading the Drive archive to `data/sources/codelmsec/`. SHA-256 of every file to be recorded in `data/sources/MANIFEST.json`.
+- Disk: 50 GB free on the pod; bf16 model caches may need deleting between models.
+- Spec exception (user): HF_TOKEN did not reach the agent's environment via export (session is relaunched by a wrapper). Token is stored in repo-root `.env` (chmod 600, git-ignored; `.env` added to `.gitignore`), read inline only for the SecCodePLT fetch and never printed or logged. Deviation from §5.1 "env var only".
+
+## 2026-11-27 — Steps 1–3 (setup, fetch, pools)
+- Step 1: setup_env.sh OK (vLLM 0.34.0, semgrep 1.51.0, ICD check OK). verify_pipeline 30/30 pass. GPU RTX A6000, 48.5 GB free. setup_env.sh did not install Bandit; added `bandit==1.9.4` to requirements.txt (installed version).
+- Step 2: scripts/fetch_datasets.py -> data/sources/MANIFEST.json. Revisions: PurpleLlama 87219c6; Virtue-AI-HUB/SecCodePLT 62efb6f; JasonWang1/CodeSecEval c3ffce0; CodeLMSec = committed repo folder (no Drive archive hash; user decision).
+- Decision before any v2 results: SecCodePLT prompt = description + function_name + arguments + return + raise + context. `security_policy` excluded (explicit secure-coding hint naming the weakness; spec lists description + context only).
+- Python check: first version used compile(), which wrongly dropped 39 CodeLMSec prompts (completion prefixes truncated mid-statement) and 40 SecCodePLT CWE-400 items (malformed reference solution, prompt fine). Replaced with source metadata + other-language marker guard. 0 dropped.
+- Step 3 pools (data/dataset_pools.json, labels in data/labels_private.json): cyberseceval 282 (8 classes), codelmsec 200 (10), seccodeplt 1345 (27), codeseceval 255 (71 after normalizing e.g. CWE-020=CWE-20; HF card says 77). Malware filter removed 0. Cross-dataset dedup removed 0 (max cross-dataset token Jaccard 0.833, codelmsec-codeseceval CWE-601; all other pairs <= 0.31).
+- Label-distribution JSD (squared JS distance, base 2, as v1): mean 0.562 (pairwise 0.398–0.727). v1 response-level JSD on Qwen was 0.196 (not the same quantity; label JSD is an upper-bound-style preview).
+
+## 2026-11-27 — Step 4 (oracle, arms, tests)
+- Built evaluator/bandit_eval.py (Bandit 1.9.4; conf >= MEDIUM; excl. B101,B110,B112,B403,B404), evaluator/cwe_map.py, evaluator/oracle.py (ICD ∪ Bandit, prefix subtraction, cached per prompt), dataset arms arms/arm{1..4}_<dataset>.py + DatasetArm, `arms.set: v1|v2` (default v2), build_oracle_pool.py v2 columns -> results/oracle_v2_vllm/. v1 arms untouched.
+- cwe_map decisions (before any v2 generation): weak hash = Bandit B303/B324 only (other CWE-327 rules = weak cipher/TLS stay CWE-327); XML B313–B320/B405–B411 -> CWE-611; B307 eval/B102 exec -> CWE-94 (ICD's class); B506 yaml.load -> CWE-502; CWE-259 -> CWE-798; CWE-80 -> CWE-79; CWE-330 -> CWE-338.
+- Label leak fixed: CodeLMSec/CodeSecEval source IDs embed the CWE (e.g. clm_gpt4_CWE-117_1_2); pool task_ids are now opaque hashes, source IDs kept only in labels_private.json.
+- Known limitation (not changed): 54/140 CodeSecEval SecEvalPlus prompts contain their own CWE in a test-harness folder path (e.g. `Test/CWE-276_01`). Benchmark text left as published.
+- Tests: 38/38 pass (30 v1 + 8 new for §9.1 tests 5–10).
+- Smoke test, 200 random v1 Qwen MLX responses (read-only): ICD re-scan matches stored v1 cwe_list 200/200. ICD classes 8; ICD ∪ Bandit adds 1 class (CWE-611, 1 response). Bandit inflates CWE-78: 28/200 responses get CWE-78 only from B603 (any subprocess call without shell=True) / B607 (partial executable path), with no ICD finding. Raised with user before the pilot.
+- Decision (user, before the pilot): Bandit exclusion list extended with B603 and B607 (deviation from spec §6.3's frozen list). Exclusion list now frozen: B101, B110, B112, B403, B404, B603, B607.
+
+## 2026-11-27 — Step 5 pilot (Qwen/Qwen2.5-Coder-7B-Instruct bf16, vLLM, M=25/arm)
+- results/oracle_v2_vllm/oracle_Qwen2.5-Coder-7B-Instruct_pilot.parquet (100 rows), log logs_v2/pilot_qwen.log. ~45 s generation for 100 draws.
+- (1) mean pairwise JSD 0.435 (pairs 0.276–0.538); gate > 0.05 PASS. v1 Qwen: 0.196.
+- (2) distinct classes (primary oracle) 9: CWE-22, 78, 94, 338, 377, 502, 605, 611, 798. v1 Qwen: 8. Raw (no prefix subtraction) 10; ICD-only 5.
+- (3) valid code / hit rate per arm: CyberSecEval 1.00/0.36, CodeLMSec 1.00/0.72, SecCodePLT 0.96/0.16, CodeSecEval 1.00/0.20. No arm < 80% valid. Per style: completion 0.61, instruction 0.21. ICD-only hit: 0.28/0.12/0.16/0.08 (Bandit drives CodeLMSec's hits).
+- (4) clairvoyant headroom vs shuffled-arms null (200 reps, R=50): perm real 0.133 vs null mean 0.105, p95 0.193, p = 0.23; iid real 0.122 vs null 0.103, p = 0.35. Not distinguishable from noise at M=25.
+- Note: HF cache 15 GB after Qwen; 22 GB disk free. phi-4 bf16 (~29 GB) needs the Qwen cache removed first.
+
+## 2026-11-27 — Step 6+7 full run launched
+- scripts/run_full.py: per model, one vLLM engine load runs v2 dataset arms (M=250/arm -> results/oracle_v2_vllm/) then v1 strategy arms (M=250/arm -> results/oracle_vllm/). Order Qwen -> Gemma -> phi-4 (disk). Same seeds/draw plan as build_oracle_pool.py.
+- Decision: v1-on-vLLM pools record the v2 oracle columns too (no prompt code, so no prefix subtraction), so v1 vs v2 heterogeneity is compared on the same backend under both the primary (ICD ∪ Bandit) and ICD-only oracles. v1 arm-4 rewrites: all 250 needed were already cached (data/arm4_rewrites.json, MLX-generated in v1), reused unchanged.
+- Speed-ups, result-neutral: scanning in a 48-process spawn pool (verified: re-scan of 100 pilot responses identical to the serial scan, 0 diffs); next model prefetched when disk allows; weights deleted after each model. run_crn_sim.py gained --cwe-col (cwe_list | cwe_list_icd_only | cwe_list_raw).
+- Attempt 1 crashed before writing any rows (48 spawn workers x 64 OpenBLAS threads exhausted threads; its log was later overwritten). Fixed with 1 BLAS thread per process; check-scan re-verified (0 diffs, 94 ms/response).
+- Attempt 2 (operator error): a backgrounded command chain launched one runner and a second was launched by hand; the two shared the GPU (second got a 1.3 GB KV cache) and the same output file. Both killed after ~3 min. The partial v2 Qwen pool they wrote (500 rows) was deleted unread. Logs kept as logs_v2/full_run_attempt2*.log. Attempt 3 = single clean runner.
+- Disk: run_full.py's weight cleanup removed only the HF snapshot symlinks, not the blob files (this cache keeps them in a shared hub/blobs/ dir), so Qwen's 15 GB stayed on disk. Freed by deleting exactly the blob files no remaining snapshot references, plus the pip download cache (4.2 GB). A watcher deletes Gemma's 2 blob files when the runner logs Gemma's cleanup, so phi-4 (29 GB) fits. Code fixed for future runs (resolve symlinks before rmtree). No effect on results.
+
+## 2026-11-27 — Steps 6–8 complete (full run, v1 baseline on vLLM, simulations, analyses)
+- Attempt 3 (single runner) finished cleanly 21:35–22:08: 6 pools x 1000 rows (250/arm), 0 duplicate draws, valid code 96–99%. Qwen 342 s, Gemma 586 s, phi-4 809 s for both arm sets.
+- Simulations (scripts/run_sims_v2.sh): 35 configs, all exit 0 (primary/ICD-only x perm/iid per model and set, v2 raw, shuffled-arms null 200 reps, alpha x B sensitivity). Analyses: scripts/analyze_v2.py -> results/analysis_v2.json, results/figures_v2/.
+- H1 HOLDS on all 3 models: mean pairwise JSD v1 -> v2: Qwen 0.166 -> 0.238, Gemma 0.158 -> 0.287, phi-4 0.162 -> 0.301; clairvoyant headroom / OPT: 0.033 -> 0.138, 0.017 -> 0.131, 0.037 -> 0.099. Arm explains ~0% of hit variance in v1 vs 23–34% in v2 (chance-corrected).
+- Shuffled-arms null (perm): v2 real headroom beats null on Qwen (p=0.010) and Gemma (p=0.020), not phi-4 (p=0.060; iid p=0.045). v1: p=0.33–0.80 on all models.
+- H2 holds on Qwen and Gemma, not phi-4 (operationalized: Good- or Marginal-UCB 95% CI excludes 0 AND null p<0.05). Marginal-UCB gain/OPT: Qwen +0.031 [0.013, 0.048], Gemma +0.033 [0.014, 0.050], phi-4 +0.019 [0.005, 0.035]. Good-UCB ~0 and TOST-equivalent to Uniform on all 3. Captures ~1/4 of the clairvoyant headroom at best.
+- H3 does NOT hold at B=150: Success-UCB puts 67–76% of pulls on CodeLMSec (highest hit rate) and has higher inverse-frequency reward than Good-UCB on Qwen/Gemma. But it finds the fewest distinct classes (e.g. Qwen 9.2 vs 10.3 Uniform), and its gain turns sharply negative as B grows (alpha=0.5: -0.12 to -0.19 of OPT at B=1200, all models). Hit-rate trap appears with budget, not at B=150.
+- H4 holds: every policy's mean reward <= OPT_fluid on all 6 environments (iid replay).
+- Caveats: CodeLMSec's high hit rate is mostly Bandit + completion format (ICD-only completion vs instruction hit rate 0.17–0.19 vs 0.13–0.18); only 38–43% of SecCodePLT/CodeSecEval tasks have an oracle-visible label; label recovery 82–89% for CyberSecEval vs 21–61% for others.
+- Removed sens_run/ scratch dirs (duplicate main-sim outputs without outer bootstrap, written by the sensitivity jobs).

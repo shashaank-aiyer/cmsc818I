@@ -306,10 +306,14 @@ def run_regime(cfg, out_dir):
 
 
 # ----------------------------------------------------------------------------- main
-def load_oracle(path):
+CWE_COL = "cwe_list"   # v2 sensitivities: cwe_list_icd_only, cwe_list_raw (set via --cwe-col)
+
+
+def load_oracle(path, col=None):
     df = pd.read_parquet(path)
     K = int(df.arm_id.max())
-    return [[frozenset(x) for x in df.loc[df.arm_id == k].sort_values("draw_id").cwe_list]
+    col = col or CWE_COL
+    return [[frozenset(x) for x in df.loc[df.arm_id == k].sort_values("draw_id")[col]]
             for k in range(1, K + 1)], df
 
 
@@ -328,9 +332,13 @@ def main():
     ap.add_argument("--regime", action="store_true", help="run only the regime map")
     ap.add_argument("--oracle-dir", default="results/oracle", help="e.g. results/oracle_vllm")
     ap.add_argument("--out-dir", default="results/sim_metrics", help="e.g. results/sim_metrics_vllm")
+    ap.add_argument("--cwe-col", default="cwe_list",
+                    help="oracle column: cwe_list (primary) | cwe_list_icd_only | cwe_list_raw")
     a = ap.parse_args()
-    global SAMPLING
+    global SAMPLING, CWE_COL
     SAMPLING = a.sampling
+    CWE_COL = a.cwe_col
+    col_suffix = {"cwe_list": "", "cwe_list_icd_only": "_icdonly", "cwe_list_raw": "_raw"}[a.cwe_col]
 
     out_dir = ROOT / a.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -346,7 +354,7 @@ def main():
         if a.models:
             files = [f for f in files if pat.match(f.name).group(1) in a.models]
         for f in files:
-            slug = pat.match(f.name).group(1) + suffix + ("_iid" if a.sampling == "iid" else "")
+            slug = pat.match(f.name).group(1) + suffix + col_suffix + ("_iid" if a.sampling == "iid" else "")
             sets, raw = load_oracle(f)
             M = min(len(s) for s in sets)
             print(f"[{slug}] M={M}/arm  R={a.R}" + ("  (M < B: block resampling)" if M < cfg["bandits"]["B"] else ""))
@@ -380,7 +388,7 @@ def main():
             envs += [(pat.match(f.name).group(1) + suffix, load_oracle(f)[0]) for f in files]
         sens = pd.concat([sensitivity(s_, cfg, lab, sa["sens_alphas"], sa["sens_budgets"],
                                       sa["sens_seeds"]) for lab, s_ in envs], ignore_index=True)
-        sens.to_csv(out_dir / f"sensitivity{('_' + a.tag) if a.tag else ''}.csv", index=False)
+        sens.to_csv(out_dir / f"sensitivity{('_' + a.tag) if a.tag else ''}{col_suffix}.csv", index=False)
         print(sens[sens.policy.isin(["Success-UCB", "Good-UCB", "Marginal-UCB"])]
               .pivot_table(index=["env", "B", "alpha"], columns="policy", values="gain_frac_of_opt")
               .round(3).to_string())

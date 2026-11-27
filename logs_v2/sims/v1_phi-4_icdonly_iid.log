@@ -1,0 +1,18 @@
+[phi-4_icdonly_iid] M=250/arm  R=200
+metric              reward  competitive_ratio  unique  hit_rate
+policy                                                         
+Uniform             15.813              0.903   6.895     0.293
+Success-UCB         15.986              0.913   6.890     0.299
+Good-UCB            15.869              0.906   6.920     0.294
+Marginal-UCB        15.978              0.912   6.930     0.296
+Clairvoyant-Greedy  17.043              0.973   7.105     0.320
+  OPT_fluid=17.514  1-Uniform/OPT=0.097  achievable (Clairvoyant-Uniform)/OPT=0.070
+   baseline             policy  mean_diff  crn_ci_lo  crn_ci_hi  frac_of_opt  margin  seeds_better  boot_ci_lo  boot_ci_hi  boot_90_lo  boot_90_hi  equivalent_TOST  sig_diff_95
+    Uniform Clairvoyant-Greedy      1.230      1.061      1.399        0.070    0.35         0.855       0.582       2.010       0.624       1.787            False         True
+    Uniform           Good-UCB      0.056     -0.022      0.134        0.003    0.35         0.495      -0.080       0.186      -0.060       0.173             True        False
+    Uniform       Marginal-UCB      0.165      0.079      0.252        0.009    0.35         0.575      -0.009       0.338       0.001       0.330             True        False
+    Uniform        Success-UCB      0.173      0.067      0.279        0.010    0.35         0.545      -0.185       0.457      -0.141       0.392            False        False
+Success-UCB Clairvoyant-Greedy      1.057      0.897      1.217        0.060    0.35         0.845       0.594       1.602       0.623       1.590            False         True
+Success-UCB           Good-UCB     -0.117     -0.218     -0.016       -0.007    0.35         0.440      -0.366       0.244      -0.283       0.198             True        False
+Success-UCB       Marginal-UCB     -0.007     -0.094      0.079       -0.000    0.35         0.495      -0.156       0.293      -0.112       0.268             True        False
+Success-UCB            Uniform     -0.173     -0.279     -0.067       -0.010    0.35         0.450      -0.457       0.185      -0.392       0.141            False        False

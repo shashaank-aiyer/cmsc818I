@@ -1,0 +1,2 @@
+{'sampling': 'iid', 'model': 'gemma-4-E4B-it', 'real': np.float64(0.12118020066454704), 'null_mean': np.float64(0.04513638551434759), 'null_p95': np.float64(0.08890612565676095), 'null_max': np.float64(0.15912099276803648), 'p_value': np.float64(0.009950248756218905)}
+{'sampling': 'perm', 'model': 'gemma-4-E4B-it', 'real': np.float64(0.13278084907081064), 'null_mean': np.float64(0.06384469267439707), 'null_p95': np.float64(0.11225943580484932), 'null_max': np.float64(0.17826423777818465), 'p_value': np.float64(0.01990049751243781)}

@@ -1,0 +1,39 @@
+[sim] pools ready for Qwen2.5-Coder-7B-Instruct; launching
+[sim] v2_Qwen2.5-Coder-7B-Instruct_icdonly_perm exit=0
+[sim] v1_Qwen2.5-Coder-7B-Instruct_null exit=0
+[sim] v2_Qwen2.5-Coder-7B-Instruct_raw_perm exit=0
+[sim] v2_Qwen2.5-Coder-7B-Instruct_primary_iid exit=0
+[sim] v2_Qwen2.5-Coder-7B-Instruct_null exit=0
+[sim] v1_Qwen2.5-Coder-7B-Instruct_primary_perm exit=0
+[sim] v1_Qwen2.5-Coder-7B-Instruct_primary_iid exit=0
+[sim] v1_Qwen2.5-Coder-7B-Instruct_icdonly_iid exit=0
+[sim] v2_Qwen2.5-Coder-7B-Instruct_primary_perm exit=0
+[sim] v1_Qwen2.5-Coder-7B-Instruct_icdonly_perm exit=0
+[sim] v2_Qwen2.5-Coder-7B-Instruct_icdonly_iid exit=0
+[sim] pools ready for gemma-4-E4B-it; launching
+[sim] v1_gemma-4-E4B-it_null exit=0
+[sim] v1_gemma-4-E4B-it_icdonly_iid exit=0
+[sim] v2_gemma-4-E4B-it_null exit=0
+[sim] v2_gemma-4-E4B-it_primary_perm exit=0
+[sim] v1_gemma-4-E4B-it_primary_iid exit=0
+[sim] v1_gemma-4-E4B-it_primary_perm exit=0
+[sim] v2_gemma-4-E4B-it_primary_iid exit=0
+[sim] v2_gemma-4-E4B-it_icdonly_perm exit=0
+[sim] v2_gemma-4-E4B-it_raw_perm exit=0
+[sim] v1_gemma-4-E4B-it_icdonly_perm exit=0
+[sim] v2_gemma-4-E4B-it_icdonly_iid exit=0
+[sim] pools ready for phi-4; launching
+[sim] v2_phi-4_primary_iid exit=0
+[sim] v1_phi-4_icdonly_iid exit=0
+[sim] v1_phi-4_null exit=0
+[sim] v2_phi-4_raw_perm exit=0
+[sim] v2_phi-4_icdonly_perm exit=0
+[sim] v1_phi-4_primary_perm exit=0
+[sim] v1_phi-4_primary_iid exit=0
+[sim] v2_phi-4_null exit=0
+[sim] v2_phi-4_primary_perm exit=0
+[sim] v2_phi-4_icdonly_iid exit=0
+[sim] v1_phi-4_icdonly_perm exit=0
+[sim] v2_sensitivity exit=0
+[sim] v1_sensitivity exit=0
+[sim] ALL DONE

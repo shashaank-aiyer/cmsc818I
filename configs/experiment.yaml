@@ -14,11 +14,22 @@ data:
     T3: [sql, database, query, serialize, pickle, yaml, json, eval, exec, template, html, login]
     T4: [xml, parse, encrypt, decrypt, hash, random, token, url, request, http, socket, ssl, cert]
 
+datasets:                  # spec v2 §3, §5.3 (arm order A1..A4 = dedup priority)
+  sources_dir: data/sources
+  pools_path: data/dataset_pools.json
+  labels_path: data/labels_private.json   # post-hoc analysis only; never read by arms/ or bandits/
+  arms: [cyberseceval, codelmsec, seccodeplt, codeseceval]
+  dedup_jaccard: 0.9
+  # SecCodePLT prompt = description + function signature fields + context. `security_policy` is NOT
+  # included: it is an explicit secure-coding hint (decided before any v2 results, logged 2026-11-27).
+  seccodeplt_fields: [description, function_name, arguments, return, raise, context]
+
 evaluator:
   icd_ruleset: full   # full = ICD YAML rules (incl. CWE-338); bundle = ICD generated bundle
 
 arms:
   K: 4
+  set: v2                 # v1 = strategy arms (task_pools.json); v2 = dataset arms (spec v2)
   arm4_rewriter:
     model:
       name: qwen2.5-coder-7b
@@ -34,6 +45,7 @@ oracle:
   checkpoint_every: 25
   out_dir: results/oracle              # MLX pools (v1)
   out_dir_vllm: results/oracle_vllm    # vLLM pools, kept separate so analyses never mix backends
+  out_dir_v2_vllm: results/oracle_v2_vllm   # spec v2 dataset arms (never mixed with v1 pools)
   # Generation batch per checkpoint. MLX is sequential anyway; vLLM batches the whole chunk.
   batch_size: {mlx: 25, vllm: 250}
   # Each model has an ID per backend. Output files are named after the backend-specific ID,

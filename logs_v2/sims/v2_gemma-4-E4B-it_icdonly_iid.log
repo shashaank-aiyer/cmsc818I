@@ -1,0 +1,18 @@
+[gemma-4-E4B-it_icdonly_iid] M=250/arm  R=200
+metric              reward  competitive_ratio  unique  hit_rate
+policy                                                         
+Uniform             10.785              0.790   5.785     0.144
+Success-UCB         11.209              0.821   5.860     0.156
+Good-UCB            10.940              0.801   5.805     0.147
+Marginal-UCB        11.078              0.811   5.825     0.151
+Clairvoyant-Greedy  13.027              0.954   6.310     0.206
+  OPT_fluid=13.656  1-Uniform/OPT=0.210  achievable (Clairvoyant-Uniform)/OPT=0.164
+   baseline             policy  mean_diff  crn_ci_lo  crn_ci_hi  frac_of_opt  margin  seeds_better  boot_ci_lo  boot_ci_hi  boot_90_lo  boot_90_hi  equivalent_TOST  sig_diff_95
+    Uniform Clairvoyant-Greedy      2.242      2.061      2.422        0.164   0.273         0.955       1.112       2.812       1.272       2.504            False         True
+    Uniform           Good-UCB      0.155      0.077      0.233        0.011   0.273         0.560      -0.058       0.254      -0.039       0.221             True        False
+    Uniform       Marginal-UCB      0.293      0.200      0.386        0.021   0.273         0.640       0.033       0.502       0.066       0.481            False         True
+    Uniform        Success-UCB      0.424      0.312      0.536        0.031   0.273         0.660       0.023       0.786       0.069       0.704            False         True
+Success-UCB Clairvoyant-Greedy      1.818      1.648      1.988        0.133   0.273         0.940       0.872       2.066       1.108       2.039            False         True
+Success-UCB           Good-UCB     -0.268     -0.378     -0.159       -0.020   0.273         0.345      -0.634       0.033      -0.617       0.003            False        False
+Success-UCB       Marginal-UCB     -0.131     -0.208     -0.053       -0.010   0.273         0.345      -0.358       0.075      -0.337       0.064            False        False
+Success-UCB            Uniform     -0.424     -0.536     -0.312       -0.031   0.273         0.295      -0.786      -0.023      -0.704      -0.069            False         True
