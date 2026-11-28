@@ -1,0 +1,18 @@
+[phi-4] M=250/arm  R=200
+metric              reward  competitive_ratio  unique  hit_rate
+policy                                                         
+Uniform             20.014              0.861   9.640     0.432
+Success-UCB         20.180              0.868   7.935     0.762
+Good-UCB            20.015              0.861   9.660     0.421
+Marginal-UCB        20.449              0.879   9.555     0.472
+Clairvoyant-Greedy  22.311              0.960   9.705     0.596
+  OPT_fluid=23.251  1-Uniform/OPT=0.139  achievable (Clairvoyant-Uniform)/OPT=0.099
+   baseline             policy  mean_diff  crn_ci_lo  crn_ci_hi  frac_of_opt  margin  seeds_better  boot_ci_lo  boot_ci_hi  boot_90_lo  boot_90_hi  equivalent_TOST  sig_diff_95
+    Uniform Clairvoyant-Greedy      2.297      2.073      2.521        0.099   0.465         0.935       1.343       3.561       1.490       3.462            False         True
+    Uniform           Good-UCB      0.001     -0.109      0.111        0.000   0.465         0.485      -0.272       0.288      -0.230       0.210             True        False
+    Uniform       Marginal-UCB      0.435      0.318      0.551        0.019   0.465         0.710       0.110       0.805       0.130       0.762            False         True
+    Uniform        Success-UCB      0.165     -0.059      0.390        0.007   0.465         0.600      -0.729       1.048      -0.631       0.935            False        False
+Success-UCB Clairvoyant-Greedy      2.131      1.906      2.357        0.092   0.465         0.910       1.310       3.089       1.462       2.982            False         True
+Success-UCB           Good-UCB     -0.165     -0.374      0.044       -0.007   0.465         0.475      -1.006       0.712      -0.947       0.622            False        False
+Success-UCB       Marginal-UCB      0.269      0.060      0.478        0.012   0.465         0.555      -0.482       1.108      -0.428       0.990            False        False
+Success-UCB            Uniform     -0.165     -0.390      0.059       -0.007   0.465         0.400      -1.048       0.729      -0.935       0.631            False        False

@@ -1,0 +1,54 @@
+[Qwen2.5-Coder-7B-Instruct-4bit_pilot] M=25/arm  R=200  (M < B: block resampling)
+metric              reward  competitive_ratio  unique  hit_rate
+policy                                                         
+Uniform             14.595              0.967     6.0     0.278
+Success-UCB         14.757              0.977     6.0     0.286
+Good-UCB            14.619              0.968     6.0     0.278
+Marginal-UCB        14.665              0.971     6.0     0.279
+Clairvoyant-Greedy  15.185              1.006     6.0     0.323
+  OPT_fluid=15.099  1-Uniform/OPT=0.033  achievable (Clairvoyant-Uniform)/OPT=0.039
+   baseline             policy  mean_diff  crn_ci_lo  crn_ci_hi  frac_of_opt  margin  seeds_better  boot_ci_lo  boot_ci_hi  boot_90_lo  boot_90_hi  equivalent_TOST  sig_diff_95
+    Uniform Clairvoyant-Greedy      0.590      0.538      0.641        0.039   0.302         0.935       0.349       2.100       0.391       1.911            False         True
+    Uniform           Good-UCB      0.024     -0.015      0.062        0.002   0.302         0.535      -0.068       0.269      -0.048       0.242             True        False
+    Uniform       Marginal-UCB      0.070      0.027      0.113        0.005   0.302         0.570      -0.019       0.481      -0.004       0.464            False        False
+    Uniform        Success-UCB      0.162      0.116      0.207        0.011   0.302         0.680      -0.320       0.974      -0.235       0.847            False        False
+Success-UCB Clairvoyant-Greedy      0.428      0.387      0.469        0.028   0.302         0.945       0.456       1.307       0.488       1.275            False         True
+Success-UCB           Good-UCB     -0.138     -0.185     -0.091       -0.009   0.302         0.350      -0.832       0.475      -0.800       0.370            False        False
+Success-UCB       Marginal-UCB     -0.091     -0.134     -0.049       -0.006   0.302         0.365      -0.500       0.357      -0.457       0.277            False        False
+Success-UCB            Uniform     -0.162     -0.207     -0.116       -0.011   0.302         0.315      -0.974       0.320      -0.847       0.235            False        False
+[gemma-4-E4B-it-4bit_pilot] M=25/arm  R=200  (M < B: block resampling)
+metric              reward  competitive_ratio  unique  hit_rate
+policy                                                         
+Uniform              8.505              0.976     4.0     0.158
+Success-UCB          8.510              0.977     4.0     0.169
+Good-UCB             8.594              0.986     4.0     0.158
+Marginal-UCB         8.477              0.973     4.0     0.159
+Clairvoyant-Greedy   8.968              1.029     4.0     0.201
+  OPT_fluid=8.712  1-Uniform/OPT=0.024  achievable (Clairvoyant-Uniform)/OPT=0.053
+   baseline             policy  mean_diff  crn_ci_lo  crn_ci_hi  frac_of_opt  margin  seeds_better  boot_ci_lo  boot_ci_hi  boot_90_lo  boot_90_hi  equivalent_TOST  sig_diff_95
+    Uniform Clairvoyant-Greedy      0.462      0.417      0.508        0.053   0.174         0.910       0.353       1.718       0.387       1.547            False         True
+    Uniform           Good-UCB      0.088      0.053      0.124        0.010   0.174         0.565      -0.029       0.273      -0.022       0.250            False        False
+    Uniform       Marginal-UCB     -0.028     -0.065      0.009       -0.003   0.174         0.455      -0.058       0.281      -0.039       0.252            False        False
+    Uniform        Success-UCB      0.005     -0.037      0.047        0.001   0.174         0.485      -0.284       0.690      -0.217       0.584            False        False
+Success-UCB Clairvoyant-Greedy      0.458      0.422      0.493        0.053   0.174         0.955       0.413       1.283       0.475       1.230            False         True
+Success-UCB           Good-UCB      0.084      0.037      0.130        0.010   0.174         0.595      -0.689       0.480      -0.542       0.444            False        False
+Success-UCB       Marginal-UCB     -0.033     -0.077      0.010       -0.004   0.174         0.455      -0.500       0.289      -0.359       0.266            False        False
+Success-UCB            Uniform     -0.005     -0.047      0.037       -0.001   0.174         0.495      -0.690       0.284      -0.584       0.217            False        False
+[phi-4-4bit_pilot] M=25/arm  R=200  (M < B: block resampling)
+metric              reward  competitive_ratio  unique  hit_rate
+policy                                                         
+Uniform             12.547              0.917     5.0     0.239
+Success-UCB         12.642              0.924     5.0     0.241
+Good-UCB            12.537              0.916     5.0     0.239
+Marginal-UCB        12.671              0.926     5.0     0.242
+Clairvoyant-Greedy  13.693              1.001     5.0     0.281
+  OPT_fluid=13.684  1-Uniform/OPT=0.083  achievable (Clairvoyant-Uniform)/OPT=0.084
+   baseline             policy  mean_diff  crn_ci_lo  crn_ci_hi  frac_of_opt  margin  seeds_better  boot_ci_lo  boot_ci_hi  boot_90_lo  boot_90_hi  equivalent_TOST  sig_diff_95
+    Uniform Clairvoyant-Greedy      1.146      1.097      1.196        0.084   0.274         1.000       0.381       2.466       0.498       2.187            False         True
+    Uniform           Good-UCB     -0.011     -0.047      0.026       -0.001   0.274         0.470      -0.045       0.278      -0.033       0.245             True        False
+    Uniform       Marginal-UCB      0.124      0.083      0.166        0.009   0.274         0.630       0.017       0.536       0.033       0.506            False         True
+    Uniform        Success-UCB      0.095      0.052      0.138        0.007   0.274         0.610      -0.269       1.053      -0.159       0.920            False        False
+Success-UCB Clairvoyant-Greedy      1.051      1.000      1.103        0.077   0.274         1.000       0.490       1.956       0.520       1.617            False         True
+Success-UCB           Good-UCB     -0.105     -0.138     -0.073       -0.008   0.274         0.340      -1.031       0.376      -0.945       0.316            False        False
+Success-UCB       Marginal-UCB      0.029      0.002      0.056        0.002   0.274         0.500      -0.633       0.334      -0.443       0.294            False        False
+Success-UCB            Uniform     -0.095     -0.138     -0.052       -0.007   0.274         0.375      -1.053       0.269      -0.920       0.159            False        False

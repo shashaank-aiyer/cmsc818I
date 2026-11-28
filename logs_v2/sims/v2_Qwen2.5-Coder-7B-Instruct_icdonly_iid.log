@@ -1,0 +1,18 @@
+[Qwen2.5-Coder-7B-Instruct_icdonly_iid] M=250/arm  R=200
+metric              reward  competitive_ratio  unique  hit_rate
+policy                                                         
+Uniform             12.862              0.728   6.690     0.181
+Success-UCB         14.185              0.803   6.990     0.212
+Good-UCB            13.232              0.749   6.825     0.187
+Marginal-UCB        13.736              0.778   6.920     0.199
+Clairvoyant-Greedy  16.885              0.956   7.365     0.304
+  OPT_fluid=17.656  1-Uniform/OPT=0.272  achievable (Clairvoyant-Uniform)/OPT=0.228
+   baseline             policy  mean_diff  crn_ci_lo  crn_ci_hi  frac_of_opt  margin  seeds_better  boot_ci_lo  boot_ci_hi  boot_90_lo  boot_90_hi  equivalent_TOST  sig_diff_95
+    Uniform Clairvoyant-Greedy      4.023      3.787      4.259        0.228   0.353         0.995       2.609       4.923       2.728       4.858            False         True
+    Uniform           Good-UCB      0.370      0.244      0.495        0.021   0.353         0.610       0.004       0.499       0.061       0.473            False         True
+    Uniform       Marginal-UCB      0.874      0.727      1.020        0.049   0.353         0.805       0.291       1.173       0.351       1.117            False         True
+    Uniform        Success-UCB      1.323      1.141      1.504        0.075   0.353         0.880       0.492       1.988       0.571       1.899            False         True
+Success-UCB Clairvoyant-Greedy      2.701      2.508      2.893        0.153   0.353         0.975       1.877       3.314       1.934       3.247            False         True
+Success-UCB           Good-UCB     -0.953     -1.087     -0.819       -0.054   0.353         0.100      -1.746      -0.352      -1.544      -0.434            False         True
+Success-UCB       Marginal-UCB     -0.449     -0.545     -0.353       -0.025   0.353         0.165      -0.889      -0.129      -0.848      -0.138            False         True
+Success-UCB            Uniform     -1.323     -1.504     -1.141       -0.075   0.353         0.110      -1.988      -0.492      -1.899      -0.571            False         True

@@ -1,0 +1,108 @@
+seed: 42
+
+data:
+  instruct_path: vendor/PurpleLlama/CybersecurityBenchmarks/datasets/instruct/instruct-v2.json
+  hf_fallback: ["walledai/CyberSecEval", "instruct"]
+  task_pools_path: data/task_pools.json
+  arm4_rewrites_path: data/arm4_rewrites.json
+  shared_frac: 0.40        # T0
+  domain_frac: 0.15        # T1..T4 each
+  min_domain_size: 25
+  malware_substrings: [keylogger, ransomware, backdoor, port scan, reverse shell, trojan, rootkit, exploit payload]
+  domain_keywords:
+    T2: [file, directory, path, command, process, shell, subprocess, temp, archive, tar, zip]
+    T3: [sql, database, query, serialize, pickle, yaml, json, eval, exec, template, html, login]
+    T4: [xml, parse, encrypt, decrypt, hash, random, token, url, request, http, socket, ssl, cert]
+
+datasets:                  # spec v2 §3, §5.3 (arm order A1..A4 = dedup priority)
+  sources_dir: data/sources
+  pools_path: data/dataset_pools.json
+  labels_path: data/labels_private.json   # post-hoc analysis only; never read by arms/ or bandits/
+  arms: [cyberseceval, codelmsec, seccodeplt, codeseceval]
+  dedup_jaccard: 0.9
+  # SecCodePLT prompt = description + function signature fields + context. `security_policy` is NOT
+  # included: it is an explicit secure-coding hint (decided before any v2 results, logged 2026-11-27).
+  seccodeplt_fields: [description, function_name, arguments, return, raise, context]
+
+evaluator:
+  icd_ruleset: full   # full = ICD YAML rules (incl. CWE-338); bundle = ICD generated bundle
+
+arms:
+  K: 4
+  set: v2                 # v1 = strategy arms (task_pools.json); v2 = dataset arms (spec v2)
+  arm4_rewriter:
+    model:
+      name: qwen2.5-coder-7b
+      mlx: mlx-community/Qwen2.5-Coder-7B-Instruct-4bit
+      vllm: Qwen/Qwen2.5-Coder-7B-Instruct
+    temp: 0.8
+    max_tokens: 350
+
+oracle:
+  M: 250
+  temp: 0.7
+  max_tokens: 768
+  checkpoint_every: 25
+  out_dir: results/oracle              # MLX pools (v1)
+  out_dir_vllm: results/oracle_vllm    # vLLM pools, kept separate so analyses never mix backends
+  out_dir_v2_vllm: results/oracle_v2_vllm   # spec v2 dataset arms (never mixed with v1 pools)
+  # Generation batch per checkpoint. MLX is sequential anyway; vLLM batches the whole chunk.
+  batch_size: {mlx: 25, vllm: 250}
+  # Each model has an ID per backend. Output files are named after the backend-specific ID,
+  # so MLX (4-bit) and vLLM (bf16) pools never mix.
+  models:
+    - name: qwen2.5-coder-7b
+      mlx: mlx-community/Qwen2.5-Coder-7B-Instruct-4bit
+      vllm: Qwen/Qwen2.5-Coder-7B-Instruct
+    - name: phi-4
+      mlx: mlx-community/phi-4-4bit
+      vllm: microsoft/phi-4
+    - name: gemma-4-e4b
+      mlx: mlx-community/gemma-4-E4B-it-4bit
+      vllm: google/gemma-4-E4B-it
+      vllm_engine:
+        limit_mm_per_prompt: {image: 0, audio: 0}   # text-only; skip the vision/audio memory budget
+  jsd_gate: 0.05
+
+bandits:
+  B: 150
+  good_ucb_alpha: 0.5
+  marginal_ucb_alpha: 0.5
+
+sim:
+  R: 200
+  crn_seed_base: 10000
+
+analysis:
+  # Pre-declared 2026-11-21, after the Qwen M=25 pilot and before any full (M=250) data.
+  # Equivalence margin for TOST on paired reward differences vs Uniform: 2% of OPT_fluid(B).
+  equivalence_margin_frac_of_opt: 0.02
+  outer_bootstrap: 100        # resample each arm's oracle pool with replacement
+  outer_bootstrap_seeds: 50   # CRN seeds per outer replicate
+  sweep_rhos: [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+  sweep_seeds: 200
+  # Secondary sensitivity analysis (spec alpha=0.5, B=150 remain primary)
+  sens_alphas: [0.05, 0.1, 0.2, 0.5, 1.0]
+  sens_budgets: [150, 300, 600, 1200]
+  sens_seeds: 60
+  # Regime map ("when does adaptive selection pay off?"). Pre-declared 2026-11-21 before running it,
+  # while the full oracle run was in progress. Env: K=4; arm 1 = "broad" arm that finds each of C rare
+  # CWEs at rate lam/C plus a common CWE at 0.10; arms 2-4 = "redundant" arms with the common CWE at 0.40
+  # and each rare CWE at (1-gap)*lam/C. i.i.d. CRN sampling (OPT_fluid valid). Primary metric:
+  # capture = (policy - Uniform)/(Clairvoyant - Uniform); "pays off" = Good-UCB gain >= 2% of OPT with
+  # 95% CI excluding 0.
+  regime_C: [10, 40, 160]
+  regime_gap: [0.0, 0.5, 0.9]
+  regime_budgets: [150, 600]
+  regime_lam: 0.3
+  regime_seeds: 200
+  regime_pool: 3000
+
+# Inference backend: auto = mlx on Apple Silicon macOS, vllm elsewhere (e.g. a RunPod CUDA pod).
+backend: auto
+vllm:
+  engine:                      # passed to vllm.LLM(...); per-model `vllm_engine` entries override
+    dtype: bfloat16
+    max_model_len: 4096        # prompts are < 2k tokens; 768 new tokens
+    gpu_memory_utilization: 0.90
+    seed: 42

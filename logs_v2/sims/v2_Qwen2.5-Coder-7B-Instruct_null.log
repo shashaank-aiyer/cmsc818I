@@ -1,0 +1,2 @@
+{'sampling': 'iid', 'model': 'Qwen2.5-Coder-7B-Instruct', 'real': np.float64(0.14046669654416322), 'null_mean': np.float64(0.0476297521776885), 'null_p95': np.float64(0.09185374942344628), 'null_max': np.float64(0.12116572830593815), 'p_value': np.float64(0.004975124378109453)}
+{'sampling': 'perm', 'model': 'Qwen2.5-Coder-7B-Instruct', 'real': np.float64(0.15201933549841185), 'null_mean': np.float64(0.0648817862716813), 'null_p95': np.float64(0.11284875109873375), 'null_max': np.float64(0.17316503851728052), 'p_value': np.float64(0.009950248756218905)}

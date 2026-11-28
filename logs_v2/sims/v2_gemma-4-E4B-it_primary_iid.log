@@ -1,0 +1,18 @@
+[gemma-4-E4B-it_iid] M=250/arm  R=200
+metric              reward  competitive_ratio  unique  hit_rate
+policy                                                         
+Uniform             19.041              0.821   9.125     0.419
+Success-UCB         20.413              0.880   8.025     0.746
+Good-UCB            19.232              0.830   9.105     0.420
+Marginal-UCB        19.846              0.856   9.165     0.472
+Clairvoyant-Greedy  22.091              0.953   9.235     0.677
+  OPT_fluid=23.184  1-Uniform/OPT=0.179  achievable (Clairvoyant-Uniform)/OPT=0.132
+   baseline             policy  mean_diff  crn_ci_lo  crn_ci_hi  frac_of_opt  margin  seeds_better  boot_ci_lo  boot_ci_hi  boot_90_lo  boot_90_hi  equivalent_TOST  sig_diff_95
+    Uniform Clairvoyant-Greedy      3.049      2.815      3.284        0.132   0.464         0.955       2.008       3.887       2.081       3.661            False         True
+    Uniform           Good-UCB      0.191      0.084      0.299        0.008   0.464         0.625      -0.129       0.384      -0.093       0.368             True        False
+    Uniform       Marginal-UCB      0.805      0.678      0.932        0.035   0.464         0.800       0.349       1.093       0.396       1.073            False         True
+    Uniform        Success-UCB      1.372      1.107      1.637        0.059   0.464         0.755       0.460       2.260       0.537       2.191            False         True
+Success-UCB Clairvoyant-Greedy      1.677      1.506      1.849        0.072   0.464         0.925       0.803       2.371       0.977       2.082            False         True
+Success-UCB           Good-UCB     -1.181     -1.437     -0.925       -0.051   0.464         0.235      -2.019      -0.334      -1.923      -0.376            False         True
+Success-UCB       Marginal-UCB     -0.567     -0.801     -0.333       -0.024   0.464         0.360      -1.328       0.081      -1.210      -0.014            False        False
+Success-UCB            Uniform     -1.372     -1.637     -1.107       -0.059   0.464         0.245      -2.260      -0.460      -2.191      -0.537            False         True

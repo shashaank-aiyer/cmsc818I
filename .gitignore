@@ -1,23 +1,22 @@
-# Python caches and local environments
-__pycache__/
-*.py[cod]
+# Environment
 .venv/
-venv/
+__pycache__/
+*.pyc
 .pytest_cache/
 
-# Generated experiment outputs
-/results/
-/analysis/
-/RUN_STATUS.json
-/RUN_STATUS.json.tmp
-
-# Local editor and operating-system files
-.vscode/
-.idea/
+# OS / editor
 .DS_Store
-Thumbs.db
+__MACOSX/
 
-# Local credentials
+# Report (kept local) and local files
+final_report/
+*.zip
+/*.pdf
+
+# Local secrets (HF_TOKEN)
 .env
 .env.*
-!.env.example
+
+# Raw downloads of gated / unlicensed datasets: re-fetch with scripts/fetch_datasets.py (pinned in data/sources/MANIFEST.json)
+/data/sources/seccodeplt/
+/data/sources/codeseceval/

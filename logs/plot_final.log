@@ -1,0 +1,9 @@
+models: ['Qwen2.5-Coder-7B-Instruct-4bit', 'phi-4-4bit', 'gemma-4-E4B-it-4bit']
+  wrote results/figures/fig1_cumulative_reward_curves.pdf/.png
+  wrote results/figures/fig2_unique_cwes_vs_hitrate.pdf/.png
+  wrote results/figures/fig3_arm_cwe_heatmap.pdf/.png
+  wrote results/figures/fig4_paired_gain_vs_uniform.pdf/.png
+  wrote results/figures/table1_results.tex
+  wrote results/figures/fig5_positive_control_sweep.pdf/.png
+  wrote results/figures/fig7_regime_map.pdf/.png
+  wrote results/figures/fig8_api_choice.pdf/.png

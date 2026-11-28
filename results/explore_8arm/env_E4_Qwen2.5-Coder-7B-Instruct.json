@@ -1,0 +1,46 @@
+{
+ "model": "Qwen2.5-Coder-7B-Instruct",
+ "env": "E4",
+ "arms": [
+  "CyberSecEval",
+  "CodeLMSec",
+  "SecCodePLT",
+  "CodeSecEval"
+ ],
+ "cwes": [
+  "CWE-22",
+  "CWE-78",
+  "CWE-89",
+  "CWE-94",
+  "CWE-295",
+  "CWE-312",
+  "CWE-323",
+  "CWE-327",
+  "CWE-328",
+  "CWE-338",
+  "CWE-377",
+  "CWE-502",
+  "CWE-605",
+  "CWE-611",
+  "CWE-798"
+ ],
+ "opt_fluid": 25.256159417022914,
+ "n_star": [
+  91.3591786716354,
+  58.640821328364595,
+  8.281939816942276e-15,
+  2.242265617971584e-17
+ ],
+ "hit_rate_by_arm": [
+  0.404,
+  0.756,
+  0.164,
+  0.22
+ ],
+ "classes_by_arm": [
+  12,
+  7,
+  9,
+  9
+ ]
+}

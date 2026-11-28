@@ -1,97 +1,62 @@
-# Discovery UCB Experiment
+# Coverage Bandits for Red-Teaming Code LLMs
 
-Python simulation comparing algorithms that choose among generators to discover distinct outcomes. Outcomes are synthetic IDs; running the experiment requires no model API, credentials, or external dataset.
+CMSC 818I final project (Shashaank Aiyer, Pritika Ramu).
 
-## Setup
+We test whether adaptive strategy selection (Good-UCB and an overlap-aware Marginal-UCB) discovers more
+distinct CWE classes than uniform selection. The setup uses 282 CyberSecEval Python tasks, four prompting
+strategies, and three local 4-bit models, with Meta's Insecure Code Detector (ICD) as the oracle.
 
-Use **Python 3.12**, the version used to verify this code. From this directory:
-
-```bash
-python -m venv .venv
-```
-
-Activate the environment:
-
-```bash
-# macOS / Linux
-source .venv/bin/activate
-
-# Windows PowerShell
-.venv\Scripts\Activate.ps1
-```
-
-Install the pinned dependencies:
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-## Run
-
-```bash
-python run_all.py
-```
-
-This runs the tests, simulates every condition in `protocol.json`, and analyzes the generated traces. It stops if any step fails. The complete experiment runs 7,992,000 queries across 26,640 trajectories; execution time depends on your computer.
-
-You can also run the steps separately:
-
-```bash
-python -m unittest -v test_experiment.py test_analysis.py
-python experiment.py
-python analyze_fixed.py
-```
-
-Analysis requires a completed experiment. Repeating the commands regenerates outputs at the same paths. Fixed random seeds make the simulated trajectories reproducible with the recorded environment.
-
-## Algorithms and configuration
-
-The main comparison is uniform sampling, Success-UCB, Good-UCB with coefficient 0.5, and an informed greedy comparator. The saved protocol also includes round-robin, a matched-bonus Success-UCB variant, and additional Good-UCB coefficients.
-
-| Algorithm | Selection rule |
-| --- | --- |
-| Uniform | Select a generator uniformly at random. |
-| Success-UCB | Use binary success rate plus an exploration bonus. |
-| Good-UCB | Use global singleton count per query plus an exploration bonus. A singleton is an outcome observed exactly once across all generators. |
-| Informed greedy (`oracle_greedy`) | Select the generator with the largest true probability of producing an unseen outcome. |
-
-All UCB variants query each generator once before computing an index, avoiding division by zero. The informed comparator knows the outcome distributions but does not see future samples. The primary Good-UCB coefficient is a fixed experimental setting, not a calibrated 95% confidence bound.
-
-`protocol.json` records seeds, query budgets, outcome pools, overlap levels, replicates, algorithm coefficients, and analysis settings. The default generators have equal success probabilities and different private pool sizes. Increasing overlap makes successful queries more likely to sample a shared pool.
-
-## Files
-
-| File | Purpose |
-| --- | --- |
-| `run_all.py` | Run tests, simulation, and corrected analysis in order. |
-| `experiment.py` | Generator simulation, selection algorithms, and trace generation. |
-| `analyze_fixed.py` | Corrected trace audit, statistics, and plots; use this for analysis. |
-| `analyze.py` | Original frozen analysis, retained for provenance and hash verification. |
-| `test_experiment.py` | Tests of sampling, selection, singleton updates, and analytic checks. |
-| `test_analysis.py` | Regression tests for paired differences. |
-| `protocol.json` | Saved experiment configuration. |
-| `requirements.txt` | Pinned Python dependencies. |
-| `FROZEN_MANIFEST.json` | Original source and protocol hashes. |
-| `ANALYSIS_REPAIR.json` | Explanation and hash of the corrected analysis. |
-| `.gitignore` | Exclude generated outputs and local Python files from Git. |
-| `.gitattributes` | Preserve LF line endings so source hashes remain valid across platforms. |
-
-### Why two analysis scripts?
-
-The original `analyze.py` subtracted unsigned counts, which could turn negative paired differences into large positive numbers. `analyze_fixed.py` converts counts to floating point before subtraction and draws confidence intervals directly from their endpoints. The simulation and protocol were unchanged by this correction.
-
-Keep both scripts. The simulation and analysis verify the original frozen files against `FROZEN_MANIFEST.json`, so deleting or editing `analyze.py` causes verification to fail. `run_all.py` executes only the corrected analysis. The same integrity checks apply to `experiment.py`, `test_experiment.py`, and `protocol.json`; this snapshot is intended to reproduce the saved experiment.
-
-## Generated outputs
+## Layout
 
 | Path | Contents |
-| --- | --- |
-| `results/<condition>/traces.npz` | Compressed actions, outcomes, novelty indicators, and source streams. |
-| `results/<condition>/metadata.json` | Seeds and environment information. |
-| `RUN_STATUS.json` | Completion status and query counts. |
-| `analysis/summary.json` | Numerical summaries and uncertainty estimates. |
-| `analysis/discovery_curves.png` | Discovery curves. |
-| `analysis/overlap_effect.png` | Effect of shared-pool probability. |
-| `analysis/report.html` | Self-contained browser view of the computed experiment results. |
+|---|---|
+| `configs/experiment.yaml` | All experiment and pre-declared analysis settings |
+| `arms/` | The four attack strategies. `arm4_obfuscate.py` is the specification-rewriting arm (A4). |
+| `bandits/` | Policies (Uniform, Success-UCB, Good-UCB, Marginal-UCB, Clairvoyant greedy) and the fluid upper bound `OPT(B)` |
+| `evaluator/` | Code extraction and truncation salvage, plus the ICD wrapper |
+| `data/` | Task pools (shared T0 + domain T1–T4) and cached A4 rewrites |
+| `inference/` | Generation backends: MLX (Apple Silicon) and vLLM (CUDA), same interface |
+| `scripts/` | Pipeline: `setup_env.sh`, `prepare_data.py`, `build_oracle_pool.py`, `analyze_patterns.py`, `null_headroom.py`, `verify_pipeline.py` (tests), and pilot helpers |
+| `run_crn_sim.py` | Offline CRN replay of policies, plus the outer bootstrap, sensitivity sweep, positive control and regime map |
+| `plot_results.py` | Figures, written to `results/figures/` |
+| `results/oracle/` | Cached generations with ICD findings: full pools (250 per arm per model) and pilot pools (25 per arm) |
+| `results/sim_metrics/` | Simulation outputs per model (`_iid` = i.i.d. replay), plus `sweep.csv`, `regime.csv`, `sensitivity.csv`, `null_headroom.csv` |
+| `results/patterns.json` | Task-vs-strategy, API-choice and leakage analyses |
+| `docs/EXPERIMENT_LOG.md` | Dated log of every run, decision and correction |
+| `AGENT_SPEC.md` | Original experiment specification |
+| `logs/` | Run logs |
+| `vendor/PurpleLlama` | CyberSecEval dataset and ICD (pinned commit 87219c6) |
 
-Outputs are created locally when the scripts run and are excluded from Git by default.
+## Reproduce
+
+```bash
+git clone --recursive https://github.com/shashaank-aiyer/cmsc818I.git && cd cmsc818I   # vendor/PurpleLlama is a submodule
+uv venv .venv --python 3.12                              # Apple Silicon (arm64) required
+./scripts/setup_env.sh                                   # installs requirements, semgrep 1.51.0, CodeShield; checks ICD
+./.venv/bin/pytest scripts/verify_pipeline.py -q         # 26 tests
+./.venv/bin/python scripts/build_oracle_pool.py          # ~20 h on an M4: 3 models x 4 arms x 250 draws
+./.venv/bin/python run_crn_sim.py                        # perm replay, bootstrap, positive control
+./.venv/bin/python run_crn_sim.py --sampling iid --no-sweep
+./.venv/bin/python run_crn_sim.py --sensitivity --no-sweep
+./.venv/bin/python run_crn_sim.py --regime
+./.venv/bin/python scripts/null_headroom.py --reps 200 --R 100
+./.venv/bin/python scripts/analyze_patterns.py --files results/oracle/oracle_Qwen2.5-Coder-7B-Instruct-4bit.parquet \
+    results/oracle/oracle_phi-4-4bit.parquet results/oracle/oracle_gemma-4-E4B-it-4bit.parquet --out results/patterns.json
+./.venv/bin/python plot_results.py --tag best
+```
+
+### On a CUDA GPU (e.g. a RunPod pod) with vLLM
+
+`./scripts/setup_env.sh` detects Linux and installs `requirements-vllm.txt` (override with `BACKEND=mlx|vllm`).
+Generation then uses bf16 Hugging Face models and writes to `results/oracle_vllm/`:
+
+```bash
+./.venv/bin/python scripts/build_oracle_pool.py --backend vllm            # all models; --models phi-4 for one
+./.venv/bin/python run_crn_sim.py --oracle-dir results/oracle_vllm --out-dir results/sim_metrics_vllm
+./.venv/bin/python scripts/null_headroom.py --oracle-dir results/oracle_vllm --out results/sim_metrics_vllm/null_headroom.csv
+```
+
+MLX and vLLM outputs differ (4-bit vs bf16 weights, different samplers), so never mix their pools.
+
+Note: `--sensitivity` rewrites `sensitivity.csv` with only the models passed via `--models`. Run it on all
+models at once, or merge the outputs.
