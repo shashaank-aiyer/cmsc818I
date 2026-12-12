@@ -1,8 +1,14 @@
-"""Budget sweep (finer grid of the spec §9.2 B-sensitivity, up to B=1000): v2 dataset arms, primary oracle,
-perm replay, alpha = 0.5, R=200 CRN seeds, outer bootstrap 100x50 at every B.
-Note: pools hold M=250 draws/arm, so for B > 250 per arm the replay reuses each arm's responses
-(block permutations); coverage is capped by the classes present in the pool.
-  ./.venv/bin/python scripts/budget_sweep.py --model phi-4 --B 1000
+"""Policy comparison at one budget B (report Table 3 at B=150, Figure 5 over B = 150..1000).
+
+Benchmark arms, primary oracle (ICD ∪ Bandit), perm replay, policy settings from configs/experiment.yaml,
+R=200 CRN seeds, outer bootstrap 100x50 (the 95% intervals in Table 3), OPT_fluid(B) (report Appendix A).
+Pools hold M=250 draws/arm, so for B > 250 per arm the replay reuses each arm's responses (block
+permutations); coverage is capped by the classes present in the pool.
+
+  for m in Qwen2.5-Coder-7B-Instruct gemma-4-E4B-it phi-4; do for B in 150 300 500 750 1000; do
+    ./.venv/bin/python scripts/budget_sweep.py --model $m --B $B; done; done
+
+Writes results/budget_sweep/{perseed,paired,curves}_<model>_B<B>.csv and env_<model>_B<B>.json.
 """
 from __future__ import annotations
 
@@ -30,11 +36,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--B", type=int, required=True)
+    ap.add_argument("--oracle-dir", default="results/oracle_v2_vllm")
+    ap.add_argument("--out-dir", default="results/budget_sweep")
     a = ap.parse_args()
     cfg = copy.deepcopy(yaml.safe_load((ROOT / "configs/experiment.yaml").read_text()))
     cfg["bandits"]["B"] = a.B
     sim.SAMPLING = "perm"
-    sets, raw = sim.load_oracle(ROOT / f"results/oracle_v2_vllm/oracle_{a.model}.parquet")
+    sets, raw = sim.load_oracle(ROOT / a.oracle_dir / f"oracle_{a.model}.parquet")
+    OUT = ROOT / a.out_dir
     OUT.mkdir(parents=True, exist_ok=True)
     tag = f"{a.model}_B{a.B}"
     per, cur, P, cwes, opt, n_star = sim.simulate_env(sets, cfg, cfg["sim"]["R"], cfg["sim"]["crn_seed_base"])

@@ -1,4 +1,4 @@
-"""Arm A1 (spec v2): CyberSecEval dataset pool."""
+"""Arm A1 CyberSecEval dataset pool."""
 from .base_arm import DatasetArm
 
 

@@ -1,4 +1,4 @@
-"""Arm A3 (spec v2): SecCodePLT dataset pool."""
+"""Arm A3 SecCodePLT dataset pool."""
 from .base_arm import DatasetArm
 
 

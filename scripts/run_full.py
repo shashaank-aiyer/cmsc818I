@@ -1,12 +1,10 @@
-"""Spec v2 steps 6-7 driver, tuned for wall-clock on one CUDA pod.
+"""Full generation run (the response pools the report's results replay), tuned for one CUDA pod.
 
-Per model (one load, two arm sets):
-  * v2 dataset arms, M=250/arm   -> results/oracle_v2_vllm/oracle_<model>.parquet
-  * v1 strategy arms, M=250/arm  -> results/oracle_vllm/oracle_<model>.parquet (same v2 oracle columns,
-    so v1 and v2 compare on the same backend AND oracles; cwe_list_icd_only = v1's ICD-only oracle)
-Speed-ups (none changes a result): code scanning in a spawn process pool; the engine is loaded once per
-model for both arm sets; the next model is prefetched while the current one runs when disk allows; a
-model's weights are deleted from the HF cache when it is done.
+Per model: the four benchmark arms, M=250 draws/arm -> results/oracle_v2_vllm/oracle_<model>.parquet
+(same draw plan, seeds and scan as scripts/build_oracle_pool.py). Log of the run used in the report:
+logs_v2/full_run.log.
+Speed-ups (none changes a result): code scanning in a spawn process pool; the next model is prefetched
+while the current one runs when disk allows; a model's weights are deleted from the HF cache when done.
 
   ./.venv/bin/python scripts/run_full.py                  # all models
   ./.venv/bin/python scripts/run_full.py --check-scan     # parallel scan == stored pilot findings
@@ -37,7 +35,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from arms import build_arm_set  # noqa: E402
+from arms import build_dataset_arms  # noqa: E402
 from evaluator import set_ruleset  # noqa: E402
 from evaluator.oracle import scan_many  # noqa: E402
 from inference import make_generator, model_id  # noqa: E402
@@ -105,7 +103,6 @@ def main() -> int:
     ap.add_argument("--models", nargs="+", default=ORDER)
     ap.add_argument("--M", type=int, default=cfg["oracle"]["M"])
     ap.add_argument("--workers", type=int, default=48)
-    ap.add_argument("--sets", nargs="+", default=["v2", "v1"], choices=["v1", "v2"])
     ap.add_argument("--keep-weights", action="store_true", help="do not delete model weights when done")
     ap.add_argument("--check-scan", action="store_true")
     a = ap.parse_args()
@@ -114,12 +111,11 @@ def main() -> int:
     if a.check_scan:
         return check_scan(pool)
 
-    out = {"v2": ROOT / cfg["oracle"]["out_dir_v2_vllm"], "v1": ROOT / cfg["oracle"]["out_dir_vllm"]}
-    for d in out.values():
-        d.mkdir(parents=True, exist_ok=True)
-    arm_sets = {s: build_arm_set(s) for s in a.sets}
+    out = ROOT / cfg["oracle"]["out_dir"]
+    out.mkdir(parents=True, exist_ok=True)
+    arms = build_dataset_arms()
     specs = select_models(cfg, a.models)
-    repos = [model_id(s, "vllm") for s in specs]
+    repos = [model_id(s) for s in specs]
     sizes = {r: repo_size_gb(r) for r in repos}
     fetcher = None
     for n, (spec, repo) in enumerate(zip(specs, repos)):
@@ -135,12 +131,10 @@ def main() -> int:
             fetcher.start()
         elif nxt:
             print(f"[prefetch] {nxt} ({sizes[nxt]:.0f} GB) waits: only {free_gb():.1f} GB free", flush=True)
-        with make_generator("vllm", spec, cfg) as gen:
-            for s in a.sets:
-                p = run_model(spec, arm_sets[s], cfg, a.M, out[s], "", cfg["seed"], backend="vllm",
-                              generator_factory=lambda *_: KeepOpen(gen), two_oracle=True, scan_pool=pool)
-                print(f"[done] {s} {p.relative_to(ROOT)}  ({time.time() - t0:.0f}s since model start)",
-                      flush=True)
+        with make_generator(spec, cfg) as gen:
+            p = run_model(spec, arms, cfg, a.M, out, "", cfg["seed"],
+                          generator_factory=lambda *_: KeepOpen(gen), scan_pool=pool)
+            print(f"[done] {p.relative_to(ROOT)}  ({time.time() - t0:.0f}s since model start)", flush=True)
         if not a.keep_weights:
             # Snapshot files are symlinks into blob storage (possibly a shared hub/blobs/ dir), so
             # deleting the model folder alone frees nothing: remove the resolved targets first.

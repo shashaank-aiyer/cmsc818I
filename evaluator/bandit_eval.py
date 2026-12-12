@@ -1,4 +1,4 @@
-"""Spec v2 §6.3: PyCQA Bandit linter as a second static oracle. Returns canonical CWE classes.
+"""PyCQA Bandit linter as a second static oracle. Returns canonical CWE classes.
 
 Settings are FIXED by the spec (do not change after seeing results):
   confidence >= MEDIUM (any severity); excluded tests B101, B110, B112, B403, B404 (spec), plus

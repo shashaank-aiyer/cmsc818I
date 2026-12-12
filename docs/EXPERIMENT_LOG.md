@@ -352,3 +352,12 @@ Added START HERE (status, build list, output locations, 8-step plan with stop po
 - scripts/budget_sweep.py: finer grid of the spec §9.2 B-sensitivity (B = 150/300/500/750/1000; v2 arms, primary oracle, perm replay, alpha 0.5, R=200, outer bootstrap 100x50). Pools hold 250 draws/arm, so large B reuses responses; coverage is capped by pool classes (15/12/14). Outputs results/budget_sweep/, logs logs_v2/budget_sweep/.
 - Paired per-seed differences vs Uniform at B=150: Marginal-UCB +6.0 to +8.0 vulnerable responses (CIs exclude 0) with distinct-class change -0.12 to +0.04; Success-UCB +32 to +50 hits and -1.1 to -1.7 classes; Good-UCB ~0 on both.
 - docs/REPORT_v2.md: plain-language report framed around Marginal-UCB raising yield without losing coverage. Not the spec's final_report/.
+
+## 2026-12-10 to 12-11 — Marginal-UCB α = 0.1 (report setting) and synthetic experiment
+- `bandits.marginal_ucb_alpha` 0.5 -> 0.1 in configs/experiment.yaml (Good-UCB stays 0.5). Budget sweep re-run at B = 150/300/500/750/1000 with the new value; results/budget_sweep/ is the source of the report's Table 3 and Figure 5. Numbers in the 2026-11-27 entries above are from α = 0.5.
+- scripts/synthetic_lambda.py -> results/synthetic_lambda/ (report §3, Tables 1-2).
+
+## 2026-12-12 — Repository trimmed to what the final report uses
+- Removed the v1 strategy-arm experiment (strategy arms, task_pools.json, arm-4 rewrites, MLX backend, v1 pools, simulations, figures and logs) and v2 analyses not in the report (H1–H4 simulations and analysis_v2.json, shuffled-arms null, α×B sensitivity, regime map, 8-arm exploration, fine-grained construct labels, REPORT_v2.md, the agent specs). All remain in git history before this commit.
+- Kept every stored response (results/oracle_v2_vllm/) and the generation logs (logs_v2/full_run*.log, pilot_qwen.log, check_scan.log).
+- run_crn_sim.py is now the replay library used by scripts/budget_sweep.py; added scripts/plot_heatmap.py for the report heatmap. Re-running budget_sweep.py at B = 150 for all three models and synthetic_lambda.py after the refactor reproduced every CSV/JSON byte for byte. Tests: 34 pass (the 5 removed tests covered only v1 code).

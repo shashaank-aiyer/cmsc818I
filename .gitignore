@@ -20,3 +20,6 @@ final_report/
 # Raw downloads of gated / unlicensed datasets: re-fetch with scripts/fetch_datasets.py (pinned in data/sources/MANIFEST.json)
 /data/sources/seccodeplt/
 /data/sources/codeseceval/
+
+# Presentation decks (kept local)
+*.pptx

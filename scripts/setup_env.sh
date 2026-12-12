@@ -1,24 +1,18 @@
 #!/usr/bin/env bash
-# Phase 1: environment + Meta CodeShield (ICD) setup. Run from repo root.
-# Works on Apple Silicon macOS (MLX backend) and Linux + NVIDIA GPU (vLLM backend, e.g. RunPod).
-# Override detection with BACKEND=mlx or BACKEND=vllm.
+# Environment + Meta CodeShield (ICD) setup. Run from repo root.
+# Simulations, figures and tests run on any machine. Generating new responses needs vLLM and an NVIDIA GPU
+# (e.g. a RunPod pod): vLLM is installed when nvidia-smi is found, or when WITH_VLLM=1.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PY=./.venv/bin/python
 PIP=./.venv/bin/pip
 
-# 1. Pick the inference backend
-if [ -z "${BACKEND:-}" ]; then
-  if [ "$(uname -s)" = "Darwin" ] && [ "$(uname -m)" = "arm64" ]; then BACKEND=mlx; else BACKEND=vllm; fi
+# 1. Is a GPU available for generation?
+if [ -z "${WITH_VLLM:-}" ]; then
+  if command -v nvidia-smi >/dev/null; then WITH_VLLM=1; else WITH_VLLM=0; fi
 fi
-echo "[setup] backend=$BACKEND"
-if [ "$BACKEND" = "mlx" ]; then
-  $PY -c "import platform; assert platform.machine() == 'arm64', 'MLX needs Apple Silicon'"
-else
-  command -v nvidia-smi >/dev/null && nvidia-smi --query-gpu=name,memory.total --format=csv,noheader \
-    || echo "[setup] WARNING: nvidia-smi not found; vLLM needs an NVIDIA GPU"
-fi
+echo "[setup] install vLLM: $WITH_VLLM"
 
 # uv-created venvs ship without pip; bootstrap it inside the venv
 if [ ! -x "$PIP" ]; then
@@ -29,7 +23,7 @@ $PIP install --upgrade pip
 
 # 2. Core requirements (semgrep pinned to 1.51.0)
 $PIP install -r requirements.txt
-$PIP install -r "requirements-$BACKEND.txt"
+if [ "$WITH_VLLM" = "1" ]; then $PIP install -r requirements-vllm.txt; fi
 
 # 3. PurpleLlama (CodeShield + instruct dataset). In a git clone of this repo it is a submodule;
 #    otherwise sparse-clone it.

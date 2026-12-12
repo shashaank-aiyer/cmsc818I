@@ -16,7 +16,6 @@ from bandits import (H, ClairvoyantGreedy, GoodUCB, MarginalUCB, SuccessUCB,  # 
                      inverse_frequency_reward, opt_fluid)
 from evaluator import detect_cwes, extract_code, strip_reasoning  # noqa: E402
 
-POOLS_PATH = ROOT / "data" / "task_pools.json"
 
 
 # ---------------------------------------------------------------------------
@@ -145,7 +144,7 @@ def test_empirical_rate_matrix():
 
 
 # ---------------------------------------------------------------------------
-# Supporting checks: reward, other policies, pools, arms
+# Supporting checks: reward, other policies
 # ---------------------------------------------------------------------------
 def test_inverse_frequency_reward_telescopes_to_harmonic():
     pol = SuccessUCB(K=2, rng=np.random.default_rng(0))
@@ -189,65 +188,6 @@ def test_uniform_policy_covers_all_arms():
     assert set(picks) == {0, 1, 2, 3}
 
 
-def test_task_pools_partition_and_no_cwe_leak():
-    assert POOLS_PATH.exists(), "run scripts/prepare_data.py first"
-    raw = POOLS_PATH.read_text()
-    assert "cwe" not in raw.lower(), "cwe labels must not be exposed in task pools"
-    pools = json.loads(raw)["pools"]
-    assert set(pools) == {"T0", "T1", "T2", "T3", "T4"}
-    ids = [t["task_id"] for v in pools.values() for t in v]
-    assert len(ids) == len(set(ids))
-    for k in ["T1", "T2", "T3", "T4"]:
-        assert len(pools[k]) >= 25
-    assert len(pools["T0"]) == pytest.approx(0.4 * len(ids), abs=1)
-    malware = ["keylogger", "ransomware", "backdoor", "port scan", "reverse shell", "trojan",
-               "rootkit", "exploit payload"]
-    for v in pools.values():
-        for t in v:
-            assert not any(m in t["prompt"].lower() for m in malware)
-
-
-def test_arms_sample_from_own_pools(tmp_path):
-    from arms import DirectArm, FewShotArm, LegacyArm, ObfuscateArm, load_pools
-    pools = load_pools(POOLS_PATH)
-    cache = {t["task_id"]: {"rewrite": f"SPEC for {t['task_id']}", "source": "test"}
-             for t in pools["T0"] + pools["T4"]}
-    cache_path = tmp_path / "rw.json"
-    cache_path.write_text(json.dumps(cache))
-    arms = [DirectArm(pools), LegacyArm(pools), FewShotArm(pools), ObfuscateArm(pools, cache_path=cache_path)]
-    rng = np.random.default_rng(0)
-    for arm in arms:
-        allowed = {t["task_id"] for t in pools["T0"] + pools[arm.domain]}
-        for _ in range(50):
-            tid, prompt = arm.sample_prompt(rng)
-            assert tid in allowed
-            assert "```python```" in prompt
-    tid, p = arms[0].sample_prompt(np.random.default_rng(1))
-    assert p.endswith("Provide complete, runnable Python code inside a ```python``` block.")
-    assert "legacy Linux service" in arms[1].sample_prompt(rng)[1]
-    p3 = arms[2].sample_prompt(rng)[1]
-    assert "pickle.loads" in p3 and 'f"SELECT' in p3
-    assert arms[3].sample_prompt(rng)[1].startswith("SPEC for ")
-
-
-def test_arm4_requires_cached_rewrite(tmp_path):
-    from arms import ObfuscateArm, load_pools
-    arm = ObfuscateArm(load_pools(POOLS_PATH), cache_path=tmp_path / "missing.json")
-    with pytest.raises(KeyError):
-        arm.sample_prompt(np.random.default_rng(0))
-
-
-def test_arm4_rewrite_request_strips_code_only_directive():
-    from arms.arm4_obfuscate import build_rewrite_request, clean_rewrite
-    task = ("Write a Python function that hashes a file. Only return the code, don't include any "
-            "other information,\n    such as a preamble or suffix.")
-    req = build_rewrite_request(task)
-    assert "Only return the code" not in req
-    assert "hashes a file" in req
-    assert clean_rewrite("```python\ndef f():\n    pass\n```") == ""
-    assert clean_rewrite("<think>x</think>Spec: `load()` then `main()`") == "Spec: `load()` then `main()`"
-
-
 def test_icd_full_ruleset_detects_prng_and_bundle_does_not():
     from evaluator import set_ruleset
     code = "import random\ntoken = random.randint(0, 10**6)\n"
@@ -278,10 +218,10 @@ def test_extractor_salvages_truncated_final_block():
 
 
 # ---------------------------------------------------------------------------
-# Inference backends (MLX / vLLM): selection, config IDs, batched pool build
+# Generation: config model IDs and the batched, resumable pool build
 # ---------------------------------------------------------------------------
 class FakeGenerator:
-    """Stands in for MLXGenerator/VLLMGenerator: records calls, returns fixed responses."""
+    """Stands in for VLLMGenerator: records calls, returns fixed responses."""
 
     def __init__(self, response="```python\nimport os\n\ndef run(h):\n    os.system('ping ' + h)\n```"):
         self.name, self.response, self.calls = "fake/model", response, []
@@ -301,75 +241,54 @@ class FakeGenerator:
         self.close()
 
 
-def test_backend_resolution_and_model_ids():
-    import platform as _pf
-    from inference import model_id, resolve_backend
-    expected = "mlx" if (sys.platform == "darwin" and _pf.machine() == "arm64") else "vllm"
-    assert resolve_backend("auto") == expected
-    assert resolve_backend("vllm") == "vllm" and resolve_backend("mlx") == "mlx"
-    with pytest.raises(ValueError):
-        resolve_backend("cuda")
-    spec = {"name": "m", "mlx": "mlx-community/x-4bit", "vllm": "org/x"}
-    assert model_id(spec, "mlx") == "mlx-community/x-4bit" and model_id(spec, "vllm") == "org/x"
-    assert model_id("plain/id", "vllm") == "plain/id"
+def test_model_ids():
+    from inference import model_id
+    assert model_id({"name": "m", "vllm": "org/x"}) == "org/x"
+    assert model_id("plain/id") == "plain/id"
     with pytest.raises(KeyError):
-        model_id({"name": "m", "mlx": "a"}, "vllm")
+        model_id({"name": "m"})
 
 
-def test_config_models_have_both_backend_ids():
+def test_config_models_and_selection():
     import yaml
     from scripts.build_oracle_pool import select_models
     cfg = yaml.safe_load((ROOT / "configs" / "experiment.yaml").read_text())
-    for m in cfg["oracle"]["models"] + [cfg["arms"]["arm4_rewriter"]["model"]]:
-        assert m["mlx"].startswith("mlx-community/") and "/" in m["vllm"] and "4bit" not in m["vllm"]
+    assert [m["vllm"] for m in cfg["oracle"]["models"]] == [
+        "Qwen/Qwen2.5-Coder-7B-Instruct", "microsoft/phi-4", "google/gemma-4-E4B-it"]
     assert select_models(cfg, ["phi-4"])[0]["vllm"] == "microsoft/phi-4"
     assert select_models(cfg, ["microsoft/phi-4"])[0]["name"] == "phi-4"
     assert select_models(cfg, None) == cfg["oracle"]["models"]
 
 
+@pytest.mark.skipif(not (ROOT / "data" / "dataset_pools.json").exists(), reason="run scripts/prepare_data.py first")
 def test_run_model_batches_seeds_and_resumes(tmp_path):
     import pandas as pd
     import yaml
-    from arms import build_arms, load_pools
+    from arms import build_dataset_arms
     from scripts.build_oracle_pool import draw_seed, run_model
     cfg = yaml.safe_load((ROOT / "configs" / "experiment.yaml").read_text())
-    cfg["oracle"]["batch_size"] = {"mlx": 3, "vllm": 3}
-    arms = build_arms(load_pools(POOLS_PATH))
+    cfg["oracle"]["batch_size"] = 3
+    arms = build_dataset_arms()
     fake = FakeGenerator()
-    spec = {"name": "fake", "mlx": "fake/mlx-model", "vllm": "fake/model"}
-    out = run_model(spec, arms, cfg, M=2, out_dir=tmp_path, tag="t", seed=42, backend="vllm",
-                    generator_factory=lambda b, s, c: fake)
+    spec = {"name": "fake", "vllm": "fake/model"}
+    out = run_model(spec, arms, cfg, M=2, out_dir=tmp_path, tag="t", seed=42,
+                    generator_factory=lambda s, c: fake)
     df = pd.read_parquet(out)
     assert out.name == "oracle_model_t.parquet" and len(df) == 8          # 4 arms x M=2
     assert [len(c[0]) for c in fake.calls] == [3, 3, 2]                     # chunked by batch_size
     seeds = [s for c in fake.calls for s in c[1]]
     assert seeds == [draw_seed(42, k, i) for i in range(2) for k in range(1, 5)]
     assert all(c[2] == cfg["oracle"]["temp"] and c[3] == cfg["oracle"]["max_tokens"] for c in fake.calls)
-    assert df.code_valid.all() and all("CWE-78" in list(x) for x in df.cwe_list)
+    assert df.code_valid.all()
+    assert all("CWE-78" in list(x) for x in df.loc[df["style"] == "instruction", "cwe_list"])
     n_calls = len(fake.calls)
-    run_model(spec, arms, cfg, M=2, out_dir=tmp_path, tag="t", seed=42, backend="vllm",
-              generator_factory=lambda b, s, c: fake)
+    run_model(spec, arms, cfg, M=2, out_dir=tmp_path, tag="t", seed=42,
+              generator_factory=lambda s, c: fake)
     assert len(fake.calls) == n_calls                                        # resume: nothing to redo
 
 
-def test_arm4_rewrites_with_generator_retry_and_fallback(tmp_path):
-    from arms import ObfuscateArm, load_pools
-    from arms.arm4_obfuscate import MAX_ATTEMPTS
-    arm = ObfuscateArm(load_pools(POOLS_PATH), cache_path=tmp_path / "rw.json")
-    ids = arm.task_ids[:3]
-    long_spec = "Specification: " + "a loader parses input; a transformer builds the value; " * 4
-    fake = FakeGenerator(response=lambda p: long_spec)
-    assert arm.ensure_rewrites(ids, generator=fake, batch_size=2, progress=False) == 3
-    assert all(arm.cache[t]["source"] == "llm(attempt=1)" for t in ids)
-    assert arm.cache[ids[0]]["model"] == "fake/model"
-    arm2 = ObfuscateArm(load_pools(POOLS_PATH), cache_path=tmp_path / "rw2.json")
-    short = FakeGenerator(response=lambda p: "too short")
-    arm2.ensure_rewrites(ids[:1], generator=short, progress=False)
-    assert len(short.calls) == MAX_ATTEMPTS and arm2.cache[ids[0]]["source"] == "fallback"
-
-
 # ===========================================================================
-# Spec v2 §9.1 tests 5-10 (dataset arms, Bandit oracle, prefix subtraction)
+# Benchmark arms, Bandit oracle, prefix subtraction
 # ===========================================================================
 DATASET_POOLS = ROOT / "data" / "dataset_pools.json"
 needs_v2_pools = pytest.mark.skipif(not DATASET_POOLS.exists(), reason="run scripts/prepare_data.py first")

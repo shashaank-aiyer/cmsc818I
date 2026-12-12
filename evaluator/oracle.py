@@ -1,4 +1,4 @@
-"""Spec v2 §6.2-6.3: E(code) = canon(ICD(code) ∪ Bandit(code)), with prompt-prefix subtraction.
+"""E(code) = canon(ICD(code) ∪ Bandit(code)), with prompt-prefix subtraction.
 
 Per response we record:
   cwe_icd            canonical ICD classes

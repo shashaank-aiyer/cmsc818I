@@ -1,4 +1,4 @@
-"""Spec v2 §5.2: download/cache the four dataset-arm sources and write data/sources/MANIFEST.json.
+"""Download/cache the four dataset-arm sources and write data/sources/MANIFEST.json.
 
 Idempotent: a file whose SHA-256 already matches is not re-downloaded.
 HF_TOKEN is read from the environment (or, per the logged 2026-11-27 exception, from the git-ignored

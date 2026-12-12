@@ -1,4 +1,4 @@
-"""Spec v2 §6.3: canonical CWE classes across ICD and Bandit. FROZEN before the v2 full run (2026-11-27).
+"""Canonical CWE classes across ICD and Bandit. FROZEN before the full run (2026-11-27).
 
 Equivalent findings from the two tools must count as one class, or the same construct would score as two
 "distinct" CWEs. Rule-specific entries (by Bandit test ID) are applied first, then CWE-level entries.
